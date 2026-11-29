@@ -5030,9 +5030,7 @@
                 const orlas = Object.keys(m.edgesGastos || {}).map(t => `Orla ${t}mm: ${m.edgesGastos[t].gasto}m`).join(", ");
                 return `Enc. ${m.orderNum} | ${m.destino} | ${m.materialNome} | ${m.gastoPlacas} placas${orlas ? " | " + orlas : ""}`;
             });
-            const txt = "LISTA IDUNA (ENTRADAS E SAÍDAS DIVERSAS):
-" + linhas.join("
-");
+            const txt = "LISTA IDUNA (ENTRADAS E SAÍDAS DIVERSAS):\n" + linhas.join("\n");
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(txt).then(() => mostrarToast("Lista para o Iduna copiada!"));
             } else {
