@@ -339,7 +339,7 @@
                     </div>
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Fatura / Guia (opc.)</label>
-                        <input type="text" id="receber-fatura" placeholder="Ex: FT 2026/123" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-600">
+                        <input type="text" id="receber-fatura" placeholder="Ex: FT 2026/123" class="w-full font-mono font-bold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-600">
                     </div>
                 </div>
             </div>
@@ -3681,6 +3681,31 @@
             return { placas, naoCouberam, scoreGlobalRetalhos };
         }
 
+        function atualizarPonteReservaArmazem(numPlacas) {
+            const bridgeBar = document.getElementById("opt-reserve-bridge-bar");
+            const bridgeSummary = document.getElementById("opt-reserve-bridge-summary");
+            if (!bridgeBar || !bridgeSummary) return;
+
+            if (pecasLista.length === 0 || numPlacas <= 0) {
+                bridgeBar.classList.add("hidden");
+                return;
+            }
+
+            let totalOrlaMetros = 0;
+            pecasLista.forEach(p => {
+                if (p.edgeThick > 0 && (p.edgeC > 0 || p.edgeL > 0)) {
+                    totalOrlaMetros += ((p.edgeC * p.finalL + p.edgeL * p.finalW + 200) * p.qty) / 1000;
+                }
+            });
+            const orlaArred = Math.round(totalOrlaMetros * 10) / 10;
+            const refCode = (document.getElementById("opt-ref-code").value || "").trim().toUpperCase();
+            const matTipo = document.getElementById("opt-mat-type").value;
+            const nomeMat = refCode || matTipo;
+
+            bridgeSummary.innerHTML = `Calculado: <strong class="font-mono text-amber-300">${numPlacas} placa(s)</strong> de <strong>${escapeHtml(nomeMat)}</strong>${orlaArred > 0 ? ` + <strong class="font-mono text-rose-300">${orlaArred} m</strong> de orla` : ""}. Reserva diretamente numa encomenda.`;
+            bridgeBar.classList.remove("hidden");
+        }
+
         function executarOtimizacao(mostrarFeedback) {
             const sheetL = parseFloat(document.getElementById("opt-sheet-l").value) || 2850;
             const sheetW = parseFloat(document.getElementById("opt-sheet-w").value) || 2100;
@@ -3714,6 +3739,7 @@
                 document.getElementById("kpi-best-remnant").textContent = "-- × -- mm";
                 document.getElementById("kpi-best-remnant-sub").textContent = "Maximiza largura + comprimento";
                 legendBar.classList.add("hidden");
+                atualizarPonteReservaArmazem(0);
                 container.innerHTML = `
                     <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500 text-sm">
                         Adiciona as medidas e quantidades acima (ou cola do Excel) para calcular o número de placas inteiras necessárias, o retalho aproveitável e os metros de orla.
@@ -3795,6 +3821,7 @@
             }
 
             legendBar.classList.remove("hidden");
+            atualizarPonteReservaArmazem(placas.length);
 
             let htmlAlertas = "";
             if (naoCouberam.length > 0) {
@@ -3873,138 +3900,137 @@
                         </text>
                     ` : "";
 
+                    const fillAtributo = fotoMaterialAtual ? "url(#padrao-foto-material)" : cor.fill;
+                    const fillOpacityAtributo = fotoMaterialAtual ? "0.88" : "0.95";
+
                     return `
                         <g>
-                            <rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="${fotoMaterialAtual ? `url(#mat-pattern-${idx})` : cor.fill}" stroke="${cor.stroke}" stroke-width="2" />
+                            <rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="${fillAtributo}" fill-opacity="${fillOpacityAtributo}" stroke="${cor.stroke}" stroke-width="${Math.max(2.5, Math.min(sheetL, sheetW) * 0.0022)}" />
                             ${linhasOrla}
                             ${textoSvg}
                         </g>
                     `;
                 }).join("");
 
-                let svgRetalhos = "";
+                let svgRetalho = "";
                 if (temRetalhoUtil) {
                     const rx = trimMargin + ret.x;
                     const ry = trimMargin + ret.y;
                     const rw = ret.w;
                     const rh = ret.h;
-                    const rcx = rx + rw / 2;
-                    const rcy = ry + rh / 2;
-                    const verticalText = rh > rw * 1.45 && rw < 550;
-                    const dimMaior = verticalText ? rh : rw;
-                    const dimMenor = verticalText ? rw : rh;
-                    const fRetMain = Math.max(15, Math.min(32, Math.min(dimMaior * 0.055, dimMenor * 0.13)));
-                    const fRetSub = Math.max(12, Math.min(22, fRetMain * 0.72));
-                    const transformAttr = verticalText ? ` transform="rotate(-90 ${rcx} ${rcy})"` : "";
-
-                    svgRetalhos += `
+                    const rFont = Math.max(16, Math.min(34, Math.min(rw, rh) * 0.12));
+                    const rSub = Math.max(12, Math.min(22, Math.min(rw, rh) * 0.08));
+                    svgRetalho = `
                         <g>
-                            <rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="#ecfdf5" stroke="#059669" stroke-width="3" stroke-dasharray="14,8" />
-                            <g${transformAttr}>
-                                <text x="${rcx}" y="${rcy - fRetSub * 0.5}" text-anchor="middle" dominant-baseline="middle" fill="#065f46" font-family="Inter, sans-serif" font-weight="900" font-size="${fRetMain}">
+                            <rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="#dcfce7" fill-opacity="0.78" stroke="#15803d" stroke-width="${Math.max(3, Math.min(sheetL, sheetW) * 0.0025)}" stroke-dasharray="${Math.max(10, sheetL * 0.006)},${Math.max(6, sheetL * 0.004)}" />
+                            ${rw >= 140 && rh >= 90 ? `
+                                <text x="${rx + rw/2}" y="${ry + rh/2 - rSub*0.4}" text-anchor="middle" dominant-baseline="middle" fill="#14532d" font-family="Inter, sans-serif" font-weight="900" font-size="${rFont}">
                                     RETALHO ÚTIL: ${Math.round(rw)} × ${Math.round(rh)}
                                 </text>
-                                <text x="${rcx}" y="${rcy + fRetMain * 0.75}" text-anchor="middle" dominant-baseline="middle" fill="#047857" font-family="Inter, sans-serif" font-weight="700" font-size="${fRetSub}">
-                                    Largura livre: ${Math.round(Math.min(rw, rh))} mm (guardar)
+                                <text x="${rx + rw/2}" y="${ry + rh/2 + rFont*0.75}" text-anchor="middle" dominant-baseline="middle" fill="#166534" font-family="Inter, sans-serif" font-weight="700" font-size="${rSub}">
+                                    Largura livre: ${Math.round(Math.min(rw, rh))} mm
                                 </text>
-                            </g>
+                            ` : ""}
                         </g>
                     `;
                 }
 
-                if (pl.retalhosSecundarios && pl.retalhosSecundarios.length > 0) {
-                    pl.retalhosSecundarios.forEach(sec => {
-                        const sx = trimMargin + sec.x;
-                        const sy = trimMargin + sec.y;
-                        const sw = sec.w;
-                        const sh = sec.h;
-                        const scx = sx + sw / 2;
-                        const scy = sy + sh / 2;
-                        const fSec = Math.max(13, Math.min(24, Math.min(sw * 0.06, sh * 0.14)));
-                        const vertSec = sh > sw * 1.45 && sw < 450;
-                        const tSec = vertSec ? ` transform="rotate(-90 ${scx} ${scy})"` : "";
-                        svgRetalhos += `
-                            <g>
-                                <rect x="${sx}" y="${sy}" width="${sw}" height="${sh}" fill="#f0fdf4" stroke="#34d399" stroke-width="2" stroke-dasharray="10,7" />
-                                <text x="${scx}" y="${scy}"${tSec} text-anchor="middle" dominant-baseline="middle" fill="#047857" font-family="Inter, sans-serif" font-weight="800" font-size="${fSec}">
-                                    Sobra: ${Math.round(sw)} × ${Math.round(sh)}
-                                </text>
-                            </g>
-                        `;
-                    });
-                }
-
                 const svgLimpeza = trimMargin > 0 ? `
-                    <rect x="0" y="0" width="${sheetL}" height="${sheetW}" fill="#fef3c7" fill-opacity="0.55" />
-                    <rect x="${trimMargin}" y="${trimMargin}" width="${usableW}" height="${usableH}" fill="#ffffff" stroke="#d97706" stroke-width="2.5" stroke-dasharray="12,6" />
+                    <rect x="0" y="0" width="${sheetL}" height="${sheetW}" fill="none" stroke="#f59e0b" stroke-width="${trimMargin * 2}" stroke-opacity="0.28" />
+                    <rect x="${trimMargin}" y="${trimMargin}" width="${usableW}" height="${usableH}" fill="none" stroke="#d97706" stroke-width="${Math.max(2, sheetL * 0.0018)}" stroke-dasharray="${Math.max(8, sheetL * 0.005)},${Math.max(5, sheetL * 0.003)}" />
                 ` : "";
 
-                const defsFoto = fotoMaterialAtual ? `
-                    <defs>
-                        <pattern id="mat-pattern-${idx}" patternUnits="userSpaceOnUse" width="220" height="220">
-                            <image href="${fotoMaterialAtual}" x="0" y="0" width="220" height="220" preserveAspectRatio="xMidYMid slice" />
-                        </pattern>
-                    </defs>
-                ` : "";
+                const padX = Math.max(110, sheetL * 0.045);
+                const padTop = Math.max(85, sheetW * 0.055);
+                const padBottom = Math.max(70, sheetW * 0.045);
+                const padRight = Math.max(40, sheetL * 0.02);
+                const vbX = -padX;
+                const vbY = -padTop;
+                const vbW = sheetL + padX + padRight;
+                const vbH = sheetW + padTop + padBottom;
+                const dimFont = Math.max(20, Math.min(42, sheetL * 0.014));
+                const tickLen = Math.max(12, Math.min(26, sheetL * 0.008));
 
-                const resumoPecasPlaca = pl.placed.map(pc => {
-                    const rotTxt = pc.rotated ? " (rodada)" : "";
-                    return `<span class="inline-block bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-mono text-slate-800">
-                        <strong>${pc.w}×${pc.h}</strong> <span class="text-slate-500 font-sans">[${escapeHtml(pc.label)}${rotTxt}]</span>
-                    </span>`;
+                const cotasSvg = `
+                    <line x1="0" y1="${-padTop * 0.55}" x2="${sheetL}" y2="${-padTop * 0.55}" stroke="#e2e8f0" stroke-width="${Math.max(2, sheetL * 0.0012)}" />
+                    <line x1="0" y1="${-padTop * 0.55 - tickLen}" x2="0" y2="${-padTop * 0.55 + tickLen}" stroke="#e2e8f0" stroke-width="${Math.max(2, sheetL * 0.0012)}" />
+                    <line x1="${sheetL}" y1="${-padTop * 0.55 - tickLen}" x2="${sheetL}" y2="${-padTop * 0.55 + tickLen}" stroke="#e2e8f0" stroke-width="${Math.max(2, sheetL * 0.0012)}" />
+                    <text x="${sheetL / 2}" y="${-padTop * 0.72}" text-anchor="middle" dominant-baseline="middle" fill="#f8fafc" font-family="Inter, sans-serif" font-weight="800" font-size="${dimFont}">
+                        COMPRIMENTO DA PLACA: ${sheetL} mm
+                    </text>
+
+                    <line x1="${-padX * 0.55}" y1="0" x2="${-padX * 0.55}" y2="${sheetW}" stroke="#e2e8f0" stroke-width="${Math.max(2, sheetL * 0.0012)}" />
+                    <line x1="${-padX * 0.55 - tickLen}" y1="0" x2="${-padX * 0.55 + tickLen}" y2="0" stroke="#e2e8f0" stroke-width="${Math.max(2, sheetL * 0.0012)}" />
+                    <line x1="${-padX * 0.55 - tickLen}" y1="${sheetW}" x2="${-padX * 0.55 + tickLen}" y2="${sheetW}" stroke="#e2e8f0" stroke-width="${Math.max(2, sheetL * 0.0012)}" />
+                    <text x="${-padX * 0.75}" y="${sheetW / 2}" text-anchor="middle" dominant-baseline="middle" fill="#f8fafc" font-family="Inter, sans-serif" font-weight="800" font-size="${dimFont}" transform="rotate(-90, ${-padX * 0.75}, ${sheetW / 2})">
+                        LARGURA: ${sheetW} mm
+                    </text>
+
+                    <text x="${sheetL / 2}" y="${sheetW + padBottom * 0.58}" text-anchor="middle" dominant-baseline="middle" fill="#94a3b8" font-family="Inter, sans-serif" font-weight="600" font-size="${dimFont * 0.78}">
+                        Área útil pós-limpeza (${trimMargin} mm/bordo): ${usableW} × ${usableH} mm • Serra: ${kerf} mm
+                    </text>
+                `;
+
+                const listaPecasPlaca = pl.placed.map(pc => {
+                    const rotBadge = pc.rotated ? `<span class="text-blue-700 font-bold">↻ Rodada</span>` : `<span class="text-slate-500">Original</span>`;
+                    const orlaInfo = pc.edgeThick > 0
+                        ? ` • <span class="text-rose-700 font-bold">Orla ${pc.edgeThick}mm (${obterTextoLadosOrlados(pc.edgeSides)})</span>`
+                        : "";
+                    return `<li class="flex flex-wrap items-center justify-between gap-1 py-1.5 border-b border-slate-100 last:border-b-0">
+                        <span><strong class="text-slate-900">${escapeHtml(pc.label)}</strong>: Corte <code class="font-mono font-bold text-blue-950">${pc.w}×${pc.h}</code> (Final ${pc.finalL}×${pc.finalW})${orlaInfo}</span>
+                        <span class="text-[11px]">${rotBadge}</span>
+                    </li>`;
                 }).join("");
 
-                const refCodeAtual = (document.getElementById("opt-ref-code").value || "").trim().toUpperCase();
-                const refDescAtual = (document.getElementById("opt-ref-desc").value || "").trim();
-                const matTipoAtual = document.getElementById("opt-mat-type").value;
-                const cabecalhoMaterialHtml = refCodeAtual
-                    ? `<span class="px-2 py-0.5 rounded-md bg-blue-600 text-white font-mono text-xs font-black">${escapeHtml(refCodeAtual)}</span>
-                       <span class="text-xs font-bold text-slate-800">${escapeHtml(refDescAtual || matTipoAtual)}</span>`
-                    : `<span class="text-xs font-semibold text-slate-500">${escapeHtml(matTipoAtual)}</span>`;
-
-                const amostraFotoHtml = fotoMaterialAtual
-                    ? `<img src="${fotoMaterialAtual}" alt="Amostra" class="w-8 h-8 rounded-lg object-cover border border-slate-300 shrink-0">`
-                    : "";
-
                 return `
-                    <div class="sheet-card bg-white rounded-2xl shadow-xs border border-slate-200 p-4 sm:p-5 space-y-3.5">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                            <div class="flex flex-wrap items-center gap-2">
-                                ${amostraFotoHtml}
-                                <span class="px-3 py-1 rounded-xl bg-slate-900 text-blue-400 font-mono text-xs font-black">PLACA #${idx + 1}</span>
-                                <h3 class="text-sm sm:text-base font-extrabold text-slate-900">
-                                    Placa-Mãe: <span class="font-mono">${sheetL} &times; ${sheetW} mm</span>
-                                </h3>
-                                ${cabecalhoMaterialHtml}
+                    <div class="sheet-card bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+                        <div class="bg-slate-50 border-b border-slate-200 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <span class="px-3 py-1 rounded-lg bg-slate-900 text-blue-400 font-mono font-black text-xs sm:text-sm">
+                                    PLACA ${idx + 1} de ${placas.length}
+                                </span>
+                                <span class="text-xs sm:text-sm font-extrabold text-slate-900">
+                                    ${pl.placed.length} peça(s) • Aproveitamento: <span class="text-emerald-700">${pctPlaca}%</span>
+                                </span>
                             </div>
-                            <div class="flex flex-wrap items-center gap-2 text-xs">
-                                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200 font-mono font-bold">
-                                    Aproveitamento: ${pctPlaca}%
-                                </span>
-                                <span class="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-900 border border-teal-200 font-mono font-bold">
-                                    Maior Retalho: ${retTexto}
-                                </span>
+                            <div class="text-xs font-bold text-teal-900 bg-teal-50 border border-teal-200 px-3 py-1 rounded-lg">
+                                Retalho útil: <span class="font-mono">${retTexto}</span>
                             </div>
                         </div>
 
-                        <div class="svg-backdrop bg-slate-800 p-3 sm:p-4 rounded-xl overflow-hidden flex items-center justify-center">
-                            <svg
-                                viewBox="0 0 ${sheetL} ${sheetW}"
-                                class="w-full h-auto max-h-[480px] bg-white border-2 border-black shadow-lg rounded-xs"
-                                preserveAspectRatio="xMidYMid meet"
-                            >
-                                ${defsFoto}
-                                <rect x="0" y="0" width="${sheetL}" height="${sheetW}" fill="#ffffff" />
-                                ${svgLimpeza}
-                                ${svgRetalhos}
-                                ${svgPecas}
-                                <rect x="0" y="0" width="${sheetL}" height="${sheetW}" fill="none" stroke="#000000" stroke-width="5" />
-                            </svg>
-                        </div>
+                        <div class="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                            <div class="lg:col-span-8 svg-backdrop bg-slate-900 rounded-xl p-3 border border-slate-800 overflow-hidden">
+                                <svg viewBox="${vbX} ${vbY} ${vbW} ${vbH}" class="w-full h-auto max-h-[540px] block mx-auto select-none" role="img" aria-label="Plano de corte da placa ${idx + 1}">
+                                    ${fotoMaterialAtual ? `
+                                        <defs>
+                                            <pattern id="padrao-foto-material" patternUnits="userSpaceOnUse" width="420" height="420">
+                                                <image href="${fotoMaterialAtual}" x="0" y="0" width="420" height="420" preserveAspectRatio="xMidYMid slice" />
+                                            </pattern>
+                                        </defs>
+                                    ` : ""}
+                                    ${cotasSvg}
+                                    <rect x="0" y="0" width="${sheetL}" height="${sheetW}" fill="#ffffff" stroke="#0f172a" stroke-width="${Math.max(4, Math.min(sheetL, sheetW) * 0.003)}" />
+                                    ${svgLimpeza}
+                                    ${svgPecas}
+                                    ${svgRetalho}
+                                </svg>
+                            </div>
 
-                        <div class="pt-1">
-                            <p class="text-[11px] font-bold uppercase text-slate-400 mb-1.5">Peças nesta placa (${pl.placed.length}):</p>
-                            <div class="flex flex-wrap gap-1.5">${resumoPecasPlaca}</div>
+                            <div class="lg:col-span-4 space-y-3 text-xs">
+                                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                                    <p class="font-extrabold text-slate-900 uppercase text-[11px]">Resumo da Placa ${idx + 1}</p>
+                                    <p class="text-slate-700">• <strong>Placa-mãe:</strong> <span class="font-mono">${sheetL} × ${sheetW} mm</span></p>
+                                    <p class="text-slate-700">• <strong>Limpeza nos 4 lados:</strong> <span class="font-mono">${trimMargin} mm</span> (área útil <span class="font-mono">${usableW}×${usableH} mm</span>)</p>
+                                    <p class="text-slate-700">• <strong>Maior retalho:</strong> <span class="font-mono font-bold text-emerald-800">${retTexto}</span></p>
+                                </div>
+
+                                <div class="p-3 rounded-xl bg-white border border-slate-200">
+                                    <p class="font-extrabold text-slate-900 uppercase text-[11px] mb-1.5">Peças nesta Placa (${pl.placed.length})</p>
+                                    <ul class="max-h-64 overflow-y-auto pr-1 divide-y divide-slate-100">
+                                        ${listaPecasPlaca}
+                                    </ul>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 `;
@@ -4013,7 +4039,7 @@
             container.innerHTML = htmlAlertas + htmlPlacas;
 
             if (mostrarFeedback) {
-                mostrarToast(`Otimização concluída: ${placas.length} placa(s) inteira(s) necessária(s).`);
+                mostrarToast(`Otimização concluída: ${placas.length} placa(s) necessária(s).`);
             }
         }
 
@@ -4021,58 +4047,44 @@
             const card = document.getElementById("auto-edge-summary-card");
             const grid = document.getElementById("auto-edge-grid");
 
-            const grupos = {
-                "2": { titulo: "Orla 2 mm (Tampos)", metros: 0, pecas: 0, badge: "bg-rose-100 text-rose-900" },
-                "1": { titulo: "Orla 1 mm (Portas/Alçados)", metros: 0, pecas: 0, badge: "bg-amber-100 text-amber-900" },
-                "0.4": { titulo: "Orla 0,4 mm (Interiores)", metros: 0, pecas: 0, badge: "bg-blue-100 text-blue-900" }
-            };
-
-            let temAlguma = false;
-
+            const totaisPorEspessura = {};
             pecasLista.forEach(p => {
                 if (p.edgeThick > 0 && (p.edgeC > 0 || p.edgeL > 0)) {
-                    temAlguma = true;
-                    const key = String(p.edgeThick);
-                    const perimetroOrladoMm = (p.edgeC * p.finalL) + (p.edgeL * p.finalW) + 200;
-                    const totalMm = perimetroOrladoMm * p.qty;
-                    const totalMetros = totalMm / 1000;
-
-                    if (!grupos[key]) {
-                        grupos[key] = { titulo: `Orla ${p.edgeThick} mm`, metros: 0, pecas: 0, badge: "bg-slate-100 text-slate-900" };
-                    }
-                    grupos[key].metros += totalMetros;
-                    grupos[key].pecas += p.qty;
+                    const mmTotalPeca = (p.edgeC * p.finalL) + (p.edgeL * p.finalW) + 200;
+                    const metrosTotal = (mmTotalPeca * p.qty) / 1000;
+                    const chave = String(p.edgeThick);
+                    totaisPorEspessura[chave] = (totaisPorEspessura[chave] || 0) + metrosTotal;
                 }
             });
 
-            if (!temAlguma) {
+            const chaves = Object.keys(totaisPorEspessura).sort((a, b) => parseFloat(b) - parseFloat(a));
+            if (chaves.length === 0) {
                 card.classList.add("hidden");
                 grid.innerHTML = "";
                 return;
             }
 
             card.classList.remove("hidden");
-            grid.innerHTML = Object.keys(grupos).map(k => {
-                const g = grupos[k];
-                const metrosArred = Math.round(g.metros * 10) / 10;
-                const avisoMin100 = (g.metros > 0 && g.metros < 100)
-                    ? `<span class="block text-[11px] font-bold text-amber-800 mt-1">&#9888; Inferior a 100 m &rarr; pedir mínimo 100 m</span>`
-                    : `<span class="block text-[11px] text-slate-500 mt-1">${g.pecas} peça(s) orlada(s)</span>`;
+            grid.innerHTML = chaves.map(esp => {
+                const metrosExatos = totaisPorEspessura[esp];
+                const metrosArred = Math.ceil(metrosExatos * 10) / 10;
+                const reqMinima100 = metrosArred < 100 ? 100 : Math.ceil(metrosArred);
 
                 return `
-                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="px-2 py-0.5 rounded text-[11px] font-extrabold ${g.badge}">${g.titulo}</span>
-                            <span class="font-mono text-lg font-black text-slate-900">${metrosArred} m</span>
+                    <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-rose-950">Orla de ${esp} mm</span>
+                            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-rose-200 text-rose-950">Cálculo Automático</span>
                         </div>
-                        ${avisoMin100}
+                        <p class="font-mono text-xl font-black text-slate-900">${metrosArred.toFixed(1)} m <span class="text-xs font-semibold text-slate-500">(${metrosExatos.toFixed(2)} m)</span></p>
+                        <p class="text-[11px] text-slate-700">Requisição sugerida (regra mín. 100m): <strong class="font-mono text-rose-900">${reqMinima100} m</strong></p>
                     </div>
                 `;
             }).join("");
         }
 
         // =================================================================
-        // TO-DO LIST (TAREFAS DA FÁBRICA COM SINCRONIZAÇÃO NA NUVEM)
+        // TO-DO LIST (TAREFAS DA FÁBRICA)
         // =================================================================
         let todosLista = [];
         window._todosAtuais = todosLista;
@@ -4084,9 +4096,9 @@
             const dia = String(agora.getDate()).padStart(2, "0");
             const mes = String(agora.getMonth() + 1).padStart(2, "0");
             const ano = agora.getFullYear();
-            const horas = String(agora.getHours()).padStart(2, "0");
-            const mins = String(agora.getMinutes()).padStart(2, "0");
-            return `${dia}/${mes}/${ano} às ${horas}:${mins}`;
+            const hora = String(agora.getHours()).padStart(2, "0");
+            const min = String(agora.getMinutes()).padStart(2, "0");
+            return `${dia}/${mes}/${ano} às ${hora}:${min}`;
         }
 
         function carregarTodos() {
@@ -4096,11 +4108,7 @@
                     const parsed = JSON.parse(guardado);
                     if (Array.isArray(parsed)) {
                         todosLista = parsed.map(d => ({
-                            id: Number(d.id) || Date.now(),
-                            texto: String(d.texto || ""),
-                            criadoEm: String(d.criadoEm || ""),
-                            feito: Boolean(d.feito),
-                            feitoEm: d.feitoEm || null,
+                            ...d,
                             notas: Array.isArray(d.notas) ? d.notas : [],
                             updatedAt: Number(d.updatedAt) || 0
                         }));
@@ -4118,84 +4126,67 @@
             } catch (e) {}
         }
 
-        function mesclarItemTodo(localItem, remItem) {
-            if (!localItem) return remItem;
-            if (!remItem) return localItem;
-
-            const notasLocal = Array.isArray(localItem.notas) ? localItem.notas : [];
-            const notasRem = Array.isArray(remItem.notas) ? remItem.notas : [];
-            const mapaNotas = new Map();
-            notasLocal.forEach(n => mapaNotas.set(String(n.id), n));
-            notasRem.forEach(n => mapaNotas.set(String(n.id), n));
-            const notasMescladas = Array.from(mapaNotas.values()).sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
-
-            const locUpd = Number(localItem.updatedAt) || 0;
-            const remUpd = Number(remItem.updatedAt) || 0;
-            const maisRecente = remUpd > locUpd ? remItem : localItem;
-
-            return {
-                id: localItem.id || remItem.id,
-                texto: maisRecente.texto || localItem.texto || remItem.texto || "",
-                criadoEm: localItem.criadoEm || remItem.criadoEm || "",
-                feito: remUpd > locUpd ? Boolean(remItem.feito) : Boolean(localItem.feito),
-                feitoEm: remUpd > locUpd ? (remItem.feitoEm || null) : (localItem.feitoEm || null),
-                notas: notasMescladas,
-                updatedAt: Math.max(locUpd, remUpd)
-            };
+        async function forcarSincronizacaoManual() {
+            if (!window._cloudSync || !window._cloudSync.ready) {
+                mostrarToast("A tentar ligar à nuvem...");
+                if (typeof window._iniciarNuvem === "function") {
+                    await window._iniciarNuvem();
+                }
+                return;
+            }
+            mostrarToast("A sincronizar com a nuvem...");
+            await window._cloudSync.saveAllTodos(todosLista);
+            await window._cloudSync.pullAllNow();
+            mostrarToast("Sincronização concluída!");
         }
 
         window.fundirTodosComNuvem = function(remotos) {
             if (!Array.isArray(remotos)) return;
 
-            const mapaLocal = new Map();
-            todosLista.forEach(item => mapaLocal.set(String(item.id), item));
+            const mapa = new Map();
+            todosLista.forEach(item => {
+                mapa.set(String(item.id), {
+                    ...item,
+                    notas: Array.isArray(item.notas) ? [...item.notas] : [],
+                    updatedAt: Number(item.updatedAt) || 0
+                });
+            });
 
-            const mapaRemoto = new Map();
-            remotos.forEach(item => mapaRemoto.set(String(item.id), item));
+            remotos.forEach(rem => {
+                const key = String(rem.id);
+                const loc = mapa.get(key);
+                if (!loc) {
+                    mapa.set(key, {
+                        ...rem,
+                        notas: Array.isArray(rem.notas) ? [...rem.notas] : [],
+                        updatedAt: Number(rem.updatedAt) || Date.now()
+                    });
+                } else {
+                    const notasLoc = Array.isArray(loc.notas) ? loc.notas : [];
+                    const notasRem = Array.isArray(rem.notas) ? rem.notas : [];
+                    const mapaNotas = new Map();
+                    notasLoc.forEach(n => mapaNotas.set(String(n.id || n.texto + n.data), n));
+                    notasRem.forEach(n => mapaNotas.set(String(n.id || n.texto + n.data), n));
+                    const notasFundidas = Array.from(mapaNotas.values());
 
-            const todosIds = new Set([...mapaLocal.keys(), ...mapaRemoto.keys()]);
-            const resultado = [];
+                    const remTs = Number(rem.updatedAt) || 0;
+                    const locTs = Number(loc.updatedAt) || 0;
+                    const vencedor = remTs >= locTs ? rem : loc;
 
-            todosIds.forEach(idStr => {
-                const loc = mapaLocal.get(idStr);
-                const rem = mapaRemoto.get(idStr);
-                if (loc && rem) {
-                    resultado.push(mesclarItemTodo(loc, rem));
-                } else if (rem) {
-                    resultado.push(rem);
-                } else if (loc) {
-                    resultado.push(loc);
+                    mapa.set(key, {
+                        ...vencedor,
+                        feito: remTs >= locTs ? Boolean(rem.feito) : Boolean(loc.feito),
+                        feitoEm: remTs >= locTs ? rem.feitoEm : loc.feitoEm,
+                        notas: notasFundidas,
+                        updatedAt: Math.max(remTs, locTs)
+                    });
                 }
             });
 
-            todosLista = resultado.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+            todosLista = Array.from(mapa.values()).sort((a, b) => Number(b.id) - Number(a.id));
             guardarTodosLocal();
             renderizarTodos();
         };
-
-        async function forcarSincronizacaoManual() {
-            const badge = document.getElementById("cloud-sync-badge");
-            if (badge) {
-                badge.textContent = "A sincronizar...";
-                badge.className = "px-2.5 py-1 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-bold";
-            }
-            if (!window._cloudSync || !window._cloudSync.ready) {
-                if (typeof window._iniciarNuvem === "function") {
-                    await window._iniciarNuvem();
-                }
-            }
-            if (window._cloudSync && window._cloudSync.ready) {
-                await window._cloudSync.saveAllTodos(todosLista);
-                await window._cloudSync.pullAllNow();
-                if (!window._ultimoErroNuvem && badge) {
-                    badge.innerHTML = "&#9729; Sincronizado em Tempo Real";
-                    badge.className = "px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-[11px] font-bold";
-                }
-                mostrarToast("Sincronização concluída!");
-            } else {
-                mostrarToast("Sem ligação à nuvem neste momento.");
-            }
-        }
 
         async function adicionarTarefaTodo() {
             const input = document.getElementById("todo-input");
@@ -4207,89 +4198,94 @@
                 return;
             }
 
-            const agora = Date.now();
             const novaTarefa = {
-                id: agora,
+                id: Date.now(),
                 texto,
                 criadoEm: formatarDataHoraAtual(),
                 feito: false,
                 feitoEm: null,
                 notas: [],
-                updatedAt: agora
+                updatedAt: Date.now()
             };
 
             todosLista.unshift(novaTarefa);
             input.value = "";
+            input.focus();
             guardarTodosLocal();
             renderizarTodos();
-            input.focus();
 
             if (window._cloudSync && window._cloudSync.ready) {
                 const ok = await window._cloudSync.saveTodo(novaTarefa);
                 if (ok) {
-                    mostrarToast("Tarefa adicionada e sincronizada!");
+                    mostrarToast("Tarefa guardada e sincronizada!");
                 } else {
-                    mostrarToast(`Guardada aqui, mas erro na nuvem: ${window._ultimoErroNuvem || "ver aviso"}`);
+                    mostrarToast(`Erro na nuvem: ${window._ultimoErroNuvem || "verifica permissões"}`);
                 }
             } else {
-                mostrarToast("Tarefa adicionada!");
-            }
-        }
-
-        async function alternarTarefaTodo(id) {
-            const tarefa = todosLista.find(t => t.id === id);
-            if (!tarefa) return;
-            tarefa.feito = !tarefa.feito;
-            tarefa.feitoEm = tarefa.feito ? formatarDataHoraAtual() : null;
-            tarefa.updatedAt = Date.now();
-            guardarTodosLocal();
-            renderizarTodos();
-            if (window._cloudSync && window._cloudSync.ready) {
-                await window._cloudSync.saveTodo(tarefa);
+                mostrarToast("Tarefa adicionada neste dispositivo.");
             }
         }
 
         async function adicionarNotaTarefa(id) {
-            const input = document.getElementById("todo-note-input-" + id);
-            if (!input) return;
-            const textoNota = input.value.trim();
+            const inputNota = document.getElementById(`todo-note-input-${id}`);
+            if (!inputNota) return;
+            const textoNota = inputNota.value.trim();
             if (!textoNota) {
-                mostrarToast("Escreve uma nota antes de adicionar.");
-                input.focus();
+                mostrarToast("Escreve uma observação ou nota antes de guardar.");
+                inputNota.focus();
                 return;
             }
-            const tarefa = todosLista.find(t => t.id === id);
-            if (!tarefa) return;
-            if (!Array.isArray(tarefa.notas)) tarefa.notas = [];
-            const agora = Date.now();
-            tarefa.notas.push({
-                id: agora,
+
+            const item = todosLista.find(t => String(t.id) === String(id));
+            if (!item) return;
+
+            if (!Array.isArray(item.notas)) item.notas = [];
+            item.notas.push({
+                id: Date.now(),
                 texto: textoNota,
-                criadoEm: formatarDataHoraAtual()
+                data: formatarDataHoraAtual()
             });
-            tarefa.updatedAt = agora;
-            input.value = "";
+            item.updatedAt = Date.now();
+
+            inputNota.value = "";
             guardarTodosLocal();
             renderizarTodos();
-            const inputDepois = document.getElementById("todo-note-input-" + id);
-            if (inputDepois) inputDepois.focus();
 
             if (window._cloudSync && window._cloudSync.ready) {
-                const ok = await window._cloudSync.saveTodo(tarefa);
+                const ok = await window._cloudSync.saveTodo(item);
                 if (ok) {
                     mostrarToast("Nota adicionada e sincronizada!");
                 } else {
-                    mostrarToast(`Nota guardada aqui, mas erro na nuvem: ${window._ultimoErroNuvem || "ver aviso"}`);
+                    mostrarToast(`Erro na nuvem: ${window._ultimoErroNuvem || "verifica permissões"}`);
                 }
             } else {
-                mostrarToast("Nota adicionada!");
+                mostrarToast("Nota adicionada à tarefa.");
+            }
+        }
+
+        async function alternarTarefaTodo(id) {
+            const item = todosLista.find(t => String(t.id) === String(id));
+            if (!item) return;
+
+            item.feito = !item.feito;
+            item.feitoEm = item.feito ? formatarDataHoraAtual() : null;
+            item.updatedAt = Date.now();
+
+            guardarTodosLocal();
+            renderizarTodos();
+
+            if (window._cloudSync && window._cloudSync.ready) {
+                const ok = await window._cloudSync.saveTodo(item);
+                if (!ok) {
+                    mostrarToast(`Erro na nuvem: ${window._ultimoErroNuvem || "verifica permissões"}`);
+                }
             }
         }
 
         function mudarFiltroTodo(filtro) {
             filtroTodoAtual = filtro;
             ["todas", "pendentes", "feitas"].forEach(f => {
-                const btn = document.getElementById("todo-filter-" + f);
+                const btn = document.getElementById(`todo-filter-${f}`);
                 if (!btn) return;
                 if (f === filtro) {
                     btn.className = "px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer";
@@ -4301,9 +4297,9 @@
         }
 
         function pesquisarTodos() {
-            const input = document.getElementById("todo-search-input");
+            const inp = document.getElementById("todo-search-input");
             const clearBtn = document.getElementById("todo-clear-search-btn");
-            pesquisaTodoAtual = (input ? input.value : "").trim().toLowerCase();
+            pesquisaTodoAtual = (inp ? inp.value : "").trim().toLowerCase();
             if (clearBtn) {
                 if (pesquisaTodoAtual) clearBtn.classList.remove("hidden");
                 else clearBtn.classList.add("hidden");
@@ -4312,12 +4308,9 @@
         }
 
         function limparPesquisaTodo() {
-            const input = document.getElementById("todo-search-input");
-            if (input) input.value = "";
-            pesquisaTodoAtual = "";
-            const clearBtn = document.getElementById("todo-clear-search-btn");
-            if (clearBtn) clearBtn.classList.add("hidden");
-            renderizarTodos();
+            const inp = document.getElementById("todo-search-input");
+            if (inp) inp.value = "";
+            pesquisarTodos();
         }
 
         function renderizarTodos() {
@@ -4332,7 +4325,6 @@
             if (statsBadge) {
                 statsBadge.textContent = `${totalPendentes} por fazer • ${totalFeitas} feitas`;
             }
-
             if (navBadge) {
                 if (totalPendentes > 0) {
                     navBadge.textContent = totalPendentes;
@@ -4342,95 +4334,92 @@
                 }
             }
 
-            const filtradas = todosLista.filter(t => {
-                if (filtroTodoAtual === "pendentes" && t.feito) return false;
-                if (filtroTodoAtual === "feitas" && !t.feito) return false;
-                if (pesquisaTodoAtual) {
-                    const noTexto = (t.texto || "").toLowerCase().includes(pesquisaTodoAtual);
-                    const noCriado = (t.criadoEm || "").toLowerCase().includes(pesquisaTodoAtual);
-                    const noFeito = (t.feitoEm || "").toLowerCase().includes(pesquisaTodoAtual);
-                    const nasNotas = Array.isArray(t.notas) && t.notas.some(n =>
-                        (n.texto || "").toLowerCase().includes(pesquisaTodoAtual) ||
-                        (n.criadoEm || "").toLowerCase().includes(pesquisaTodoAtual)
-                    );
-                    if (!noTexto && !noCriado && !noFeito && !nasNotas) return false;
-                }
-                return true;
-            });
+            let filtradas = todosLista;
+            if (filtroTodoAtual === "pendentes") {
+                filtradas = todosLista.filter(t => !t.feito);
+            } else if (filtroTodoAtual === "feitas") {
+                filtradas = todosLista.filter(t => t.feito);
+            }
+
+            if (pesquisaTodoAtual) {
+                filtradas = filtradas.filter(t => {
+                    const matchPrincipal = (t.texto || "").toLowerCase().includes(pesquisaTodoAtual);
+                    const matchNotas = Array.isArray(t.notas) && t.notas.some(n => (n.texto || "").toLowerCase().includes(pesquisaTodoAtual));
+                    return matchPrincipal || matchNotas;
+                });
+            }
 
             if (filtradas.length === 0) {
-                const msgVazio = pesquisaTodoAtual
-                    ? `Nenhuma tarefa ou nota encontrada para "<strong>${escapeHtml(pesquisaTodoAtual)}</strong>".`
-                    : filtroTodoAtual === "pendentes"
-                        ? "Não tens tarefas pendentes por fazer."
-                        : filtroTodoAtual === "feitas"
-                            ? "Ainda não marcaste nenhuma tarefa como feita."
-                            : 'Ainda não tens tarefas apontadas. Escreve acima e carrega em <strong>+ Adicionar Tarefa</strong>.';
+                const msg = pesquisaTodoAtual
+                    ? `Nenhuma nota encontrada para "${escapeHtml(pesquisaTodoAtual)}".`
+                    : (filtroTodoAtual === "feitas"
+                        ? "Ainda não há tarefas concluídas."
+                        : (filtroTodoAtual === "pendentes"
+                            ? "Sem tarefas pendentes de momento!"
+                            : 'Ainda não tens tarefas apontadas. Escreve acima e carrega em <strong>+ Adicionar Tarefa</strong>.'));
                 container.innerHTML = `
                     <div class="bg-slate-50 rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-500 text-xs sm:text-sm">
-                        ${msgVazio}
+                        ${msg}
                     </div>
                 `;
                 return;
             }
 
             container.innerHTML = filtradas.map(t => {
-                const estadoClasse = t.feito
-                    ? "bg-slate-50/90 border-slate-200"
-                    : "bg-white border-slate-300 hover:border-blue-400";
-                const textoClasse = t.feito
+                const checkedAttr = t.feito ? "checked" : "";
+                const textoClass = t.feito
                     ? "line-through text-slate-400"
                     : "text-slate-900 font-semibold";
+                const cardClass = t.feito
+                    ? "bg-slate-50/80 border-slate-200"
+                    : "bg-white border-slate-200 shadow-2xs";
 
-                const dataConcluidaHtml = t.feito && t.feitoEm
-                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-semibold">Concluída em: ${escapeHtml(t.feitoEm)}</span>`
-                    : "";
+                const metaData = t.feito && t.feitoEm
+                    ? `Criada em ${escapeHtml(t.criadoEm)} • Concluída em ${escapeHtml(t.feitoEm)}`
+                    : `Criada em ${escapeHtml(t.criadoEm)}`;
 
                 const notasLista = Array.isArray(t.notas) ? t.notas : [];
                 const notasHtml = notasLista.length > 0
-                    ? `<div class="mt-2.5 pl-3 border-l-2 border-blue-200 space-y-1.5">
+                    ? `<div class="mt-2.5 pl-3 border-l-2 border-amber-400 space-y-1.5">
                         ${notasLista.map(n => `
-                            <div class="bg-slate-50 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                                <span>&#8627; ${escapeHtml(n.texto)}</span>
-                                <span class="text-[10px] text-slate-400 shrink-0">${escapeHtml(n.criadoEm || "")}</span>
+                            <div class="bg-amber-50/80 border border-amber-200/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-800">
+                                <p class="font-medium break-words">${escapeHtml(n.texto)}</p>
+                                <span class="text-[10px] text-slate-500 block mt-0.5">${escapeHtml(n.data)}</span>
                             </div>
                         `).join("")}
                     </div>`
                     : "";
 
                 return `
-                    <div class="p-3.5 rounded-xl border ${estadoClasse} transition">
+                    <div class="p-3.5 rounded-xl border ${cardClass} space-y-2.5 transition">
                         <div class="flex items-start justify-between gap-3">
                             <label class="flex items-start gap-3 flex-1 cursor-pointer select-none">
                                 <input
                                     type="checkbox"
-                                    ${t.feito ? "checked" : ""}
+                                    ${checkedAttr}
                                     onchange="alternarTarefaTodo(${t.id})"
                                     class="mt-0.5 w-4 h-4 rounded accent-emerald-600 cursor-pointer shrink-0"
                                 >
-                                <div class="flex-1 min-w-0">
-                                    <p class="text-xs sm:text-sm ${textoClasse} break-words">${escapeHtml(t.texto)}</p>
-                                    <div class="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-slate-400">
-                                        <span>Criada em: ${escapeHtml(t.criadoEm || "")}</span>
-                                        ${dataConcluidaHtml}
-                                    </div>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-xs sm:text-sm ${textoClass} break-words">${escapeHtml(t.texto)}</p>
+                                    <span class="text-[11px] text-slate-400 block mt-0.5">${metaData}</span>
                                 </div>
                             </label>
                         </div>
 
                         ${notasHtml}
 
-                        <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center gap-2" onkeydown="if(event.key==='Enter'){event.preventDefault(); adicionarNotaTarefa(${t.id});}">
+                        <div class="flex items-center gap-2 pt-1 pl-7" onkeydown="if(event.key==='Enter'){event.preventDefault(); adicionarNotaTarefa(${t.id});}">
                             <input
                                 type="text"
                                 id="todo-note-input-${t.id}"
-                                placeholder="Adicionar nota ou atualização a esta tarefa..."
-                                class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                                placeholder="Adicionar nota / atualização a esta tarefa..."
+                                class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-amber-500"
                             >
                             <button
                                 type="button"
                                 onclick="adicionarNotaTarefa(${t.id})"
-                                class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                                class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold whitespace-nowrap cursor-pointer"
                             >
                                 + Nota
                             </button>
@@ -4441,162 +4430,160 @@
         }
 
         // =================================================================
-        // ARMAZÉM E MATÉRIAS PRIMAS (POR MATERIAL & POR ENCOMENDA)
+        // ARMAZÉM E MATÉRIAS PRIMAS (SUB-VISTAS + PONTE OTIMIZADOR + BAIXAS)
         // =================================================================
-        const STORAGE_KEY_ARM_ITEMS = "mc_armazem_items_v1";
-        const STORAGE_KEY_ARM_RESERVAS = "mc_armazem_reservas_v1";
-        const STORAGE_KEY_ARM_IDUNA = "mc_armazem_iduna_v1";
-        const STORAGE_KEY_ARM_ACHEGAR_LOG = "mc_armazem_achegar_log_v1";
+        const STORAGE_KEY_ARMAZEM_MAT = "mc_fabrica_armazem_mat_v1";
+        const STORAGE_KEY_ARMAZEM_ENC = "mc_fabrica_armazem_enc_v1";
+        const STORAGE_KEY_ARMAZEM_IDUNA = "mc_fabrica_armazem_iduna_v1";
+        const STORAGE_KEY_ARMAZEM_CHEGAR = "mc_fabrica_armazem_chegar_v1";
 
-        let armItems = [];
-        let armReservas = [];
-        let armHistoricoIduna = [];
-        let armAchegarPedidos = [];
-        let armSubvistaAtual = "material";
-        let armFiltroDestino = "todos";
-        let blocoIdunaAberto = true;
-        let reservaPendenteModal = null;
-        let baixaModalOrderId = null;
+        const ARMAZEM_MAT_PADRAO = [
+            { id: "arm_hpl_b111", nome: "HPL B111", ref: "01032280", cat: "standard", unidade: "placas", fisico: 100, chegar: 0, ideal: 100, minimoAlert: 50, updatedAt: 0 },
+            { id: "arm_hpl_cf", nome: "HPL Contraface", ref: "01032239", cat: "standard", unidade: "placas", fisico: 150, chegar: 0, ideal: 150, minimoAlert: 75, updatedAt: 0 },
+            { id: "arm_aglo", nome: "Aglomerado", ref: "01025044", cat: "standard", unidade: "placas", fisico: 30, chegar: 0, ideal: 30, minimoAlert: 15, updatedAt: 0 },
+            { id: "arm_mel_bp", nome: "Melamina Branco Polar", ref: "", cat: "standard", unidade: "placas", fisico: 30, chegar: 0, ideal: 30, minimoAlert: 15, updatedAt: 0 },
+            { id: "arm_mdf_16", nome: "MDF Crú 16mm", ref: "", cat: "standard", unidade: "placas", fisico: 25, chegar: 0, ideal: 25, minimoAlert: 12, updatedAt: 0 },
+            { id: "arm_orla_bp", nome: "Orla Branco Polar 23×2", ref: "", cat: "standard", unidade: "m", fisico: 600, chegar: 0, ideal: 600, minimoAlert: 300, updatedAt: 0 },
+            { id: "arm_cola_rakol", nome: "Cola Rakol 30kg", ref: "01022015", cat: "standard", unidade: "unds", fisico: 4, chegar: 0, ideal: 4, minimoAlert: 2, updatedAt: 0 },
+            { id: "arm_mdf_25_ret", nome: "MDF 25 Crú (Retalho 2850×797)", ref: "01026096", cat: "especifico", unidade: "placas", fisico: 12, chegar: 0, ideal: 1, minimoAlert: 1, updatedAt: 0 }
+        ];
 
-        function calcularChegarTotal(val) {
-            if (typeof val === "number") return Math.max(0, val);
+        const ARMAZEM_ENC_PADRAO = [
+            {
+                orderNum: "100704",
+                orderDate: "2026-11-24",
+                dest: "Lucas",
+                status: "Em curso",
+                updatedAt: 0,
+                linhas: [
+                    {
+                        id: "ln_100704_1",
+                        matId: "arm_mdf_25_ret",
+                        matNome: "MDF 25 Crú (Retalho 2850×797)",
+                        tipo: "Placa",
+                        unidade: "placas",
+                        calcQtd: 3,
+                        margemQtd: 1,
+                        reservadoQtd: 4
+                    }
+                ]
+            }
+        ];
+
+        let armazemMateriais = [];
+        let armazemEncomendas = [];
+        let armazemHistoricoIduna = [];
+        let armazemPedidosChegar = [];
+        let subvistaArmazemAtual = "material";
+        let filtroDestinoArmazemAtual = "todos";
+        let encomendaEmBaixaNum = null;
+
+        function parseChegarValor(val) {
+            if (typeof val === "number") return isNaN(val) ? 0 : Math.max(0, val);
             if (!val) return 0;
-            const partes = String(val).split("+").map(p => parseFloat(p.trim().replace(",", "."))).filter(n => !isNaN(n) && n > 0);
-            return partes.reduce((acc, n) => acc + n, 0);
+            const partes = String(val).split("+");
+            let soma = 0;
+            partes.forEach(p => {
+                const n = parseFloat(p.replace(",", ".").trim());
+                if (!isNaN(n) && n > 0) soma += n;
+            });
+            return Math.round(soma * 100) / 100;
         }
 
-        function formatarChegarDetalhe(val) {
-            const total = calcularChegarTotal(val);
-            const str = String(val || "0").trim();
-            if (total === 0) return "0";
-            if (str.includes("+")) return `${total} (${str})`;
-            return String(total);
+        function obterTotalChegarMaterial(matId) {
+            const pedidosDoMat = armazemPedidosChegar.filter(p => p.matId === matId && p.restante > 0);
+            if (pedidosDoMat.length > 0) {
+                const somaPedidos = pedidosDoMat.reduce((acc, p) => acc + (Number(p.restante) || 0), 0);
+                return Math.round(somaPedidos * 100) / 100;
+            }
+            const mat = armazemMateriais.find(m => m.id === matId);
+            return mat ? parseChegarValor(mat.chegar) : 0;
         }
 
-        function calcularReservadoItem(itemId) {
+        function formatarChegarDetalhe(matId) {
+            const pedidosDoMat = armazemPedidosChegar.filter(p => p.matId === matId && p.restante > 0);
+            if (pedidosDoMat.length > 0) {
+                return pedidosDoMat.map(p => `${p.restante} (Enc. ${p.orderNum})`).join(" + ");
+            }
+            const mat = armazemMateriais.find(m => m.id === matId);
+            if (!mat) return "0";
+            return String(mat.chegar || 0);
+        }
+
+        function obterReservadoMaterial(matId) {
             let total = 0;
-            armReservas.forEach(r => {
-                if (r.estado !== "ativa") return;
-                (r.itens || []).forEach(it => {
-                    if (it.itemId === itemId) {
-                        total += Number(it.reservadoQtd) || 0;
+            armazemEncomendas.forEach(enc => {
+                if (!Array.isArray(enc.linhas)) return;
+                enc.linhas.forEach(ln => {
+                    if (ln.matId === matId) {
+                        total += Number(ln.reservadoQtd) || 0;
                     }
                 });
             });
-            return Math.round(total * 10) / 10;
+            return Math.round(total * 100) / 100;
         }
 
-        function calcularDisponivelLivre(item) {
-            const fisico = Number(item.fisico) || 0;
-            const chegar = calcularChegarTotal(item.chegar);
-            const reservado = calcularReservadoItem(item.id);
-            return Math.round((fisico + chegar - reservado) * 10) / 10;
+        function obterDisponivelLivre(mat) {
+            const fisico = Number(mat.fisico) || 0;
+            const chegar = obterTotalChegarMaterial(mat.id);
+            const reservado = obterReservadoMaterial(mat.id);
+            return Math.round((fisico + chegar - reservado) * 100) / 100;
         }
 
         function carregarArmazem() {
             try {
-                const itRaw = localStorage.getItem(STORAGE_KEY_ARM_ITEMS);
-                const resRaw = localStorage.getItem(STORAGE_KEY_ARM_RESERVAS);
-                const iduRaw = localStorage.getItem(STORAGE_KEY_ARM_IDUNA);
-                const achRaw = localStorage.getItem(STORAGE_KEY_ARM_ACHEGAR_LOG);
+                const mRaw = localStorage.getItem(STORAGE_KEY_ARMAZEM_MAT);
+                if (mRaw) {
+                    const parsed = JSON.parse(mRaw);
+                    if (Array.isArray(parsed) && parsed.length > 0) armazemMateriais = parsed;
+                }
+            } catch (e) {}
+            if (armazemMateriais.length === 0) {
+                armazemMateriais = JSON.parse(JSON.stringify(ARMAZEM_MAT_PADRAO));
+            }
 
-                if (itRaw) armItems = JSON.parse(itRaw);
-                if (resRaw) armReservas = JSON.parse(resRaw);
-                if (iduRaw) armHistoricoIduna = JSON.parse(iduRaw);
-                if (achRaw) armAchegarPedidos = JSON.parse(achRaw);
+            try {
+                const eRaw = localStorage.getItem(STORAGE_KEY_ARMAZEM_ENC);
+                if (eRaw) {
+                    const parsed = JSON.parse(eRaw);
+                    if (Array.isArray(parsed)) armazemEncomendas = parsed;
+                }
+            } catch (e) {}
+            if (armazemEncomendas.length === 0) {
+                armazemEncomendas = JSON.parse(JSON.stringify(ARMAZEM_ENC_PADRAO));
+            }
+
+            try {
+                const iRaw = localStorage.getItem(STORAGE_KEY_ARMAZEM_IDUNA);
+                if (iRaw) {
+                    const parsed = JSON.parse(iRaw);
+                    if (Array.isArray(parsed)) armazemHistoricoIduna = parsed;
+                }
             } catch (e) {}
 
-            if (!Array.isArray(armItems) || armItems.length === 0) {
-                armItems = [
-                    { id: "arm_b111", nome: "B111", categoria: "standard", unidade: "placas", fisico: 80, chegar: 0, ideal: 100 },
-                    { id: "arm_cf", nome: "Contraface (01032239)", categoria: "standard", unidade: "placas", fisico: 120, chegar: 0, ideal: 150 },
-                    { id: "arm_aglo", nome: "Aglomerado Crú (01025044)", categoria: "standard", unidade: "placas", fisico: 25, chegar: 0, ideal: 30 },
-                    { id: "arm_bp", nome: "Branco Polar 060", categoria: "standard", unidade: "placas", fisico: 12, chegar: 0, ideal: 30 },
-                    { id: "arm_mdf16", nome: "MDF Crú 16mm", categoria: "standard", unidade: "placas", fisico: 22, chegar: 0, ideal: 25 },
-                    { id: "arm_orla_bp2", nome: "Orla Branco Polar 23×2", categoria: "standard", unidade: "m", fisico: 450, chegar: 0, ideal: 600 },
-                    { id: "arm_cola_rakol", nome: "Cola Rakol (01022015)", categoria: "standard", unidade: "unds", fisico: 3, chegar: 0, ideal: 4 },
-                    { id: "arm_mdf25_ret", nome: "MDF 25 Crú (Retalho 2850×797)", categoria: "especifico", unidade: "placas", fisico: 4, chegar: 0, ideal: 2 },
-                    { id: "arm_l121", nome: "L121 (CF Preta)", categoria: "especifico", unidade: "placas", fisico: 1, chegar: 0, ideal: 2 }
-                ];
-            }
+            try {
+                const cRaw = localStorage.getItem(STORAGE_KEY_ARMAZEM_CHEGAR);
+                if (cRaw) {
+                    const parsed = JSON.parse(cRaw);
+                    if (Array.isArray(parsed)) armazemPedidosChegar = parsed;
+                }
+            } catch (e) {}
 
-            if (!Array.isArray(armReservas) || armReservas.length === 0) {
-                armReservas = [
-                    {
-                        id: "res_100704",
-                        orderNum: "100704",
-                        dataEncomenda: "2026-03-20",
-                        destino: "Lucas",
-                        estado: "ativa",
-                        criadoEm: "Hoje",
-                        itens: [
-                            { itemId: "arm_mdf25_ret", nome: "MDF 25 Crú (Retalho 2850×797)", unidade: "placas", calcQtd: 1, margemQtd: 0, reservadoQtd: 1 }
-                        ]
-                    },
-                    {
-                        id: "res_101201",
-                        orderNum: "101201",
-                        dataEncomenda: "2026-03-22",
-                        destino: "Carpiguima",
-                        estado: "ativa",
-                        criadoEm: "Hoje",
-                        itens: [
-                            { itemId: "arm_bp", nome: "Branco Polar 060", unidade: "placas", calcQtd: 3, margemQtd: 1, reservadoQtd: 4 },
-                            { itemId: "arm_orla_bp2", nome: "Orla Branco Polar 23×2", unidade: "m", calcQtd: 25, margemQtd: 5, reservadoQtd: 30 }
-                        ]
-                    }
-                ];
-            }
-
-            if (!Array.isArray(armHistoricoIduna)) armHistoricoIduna = [];
-            if (!Array.isArray(armAchegarPedidos)) armAchegarPedidos = [];
-
-            guardarArmazemLocal();
             renderizarArmazem();
         }
 
-        function guardarArmazemLocal() {
+        function salvarArmazem() {
             try {
-                localStorage.setItem(STORAGE_KEY_ARM_ITEMS, JSON.stringify(armItems));
-                localStorage.setItem(STORAGE_KEY_ARM_RESERVAS, JSON.stringify(armReservas));
-                localStorage.setItem(STORAGE_KEY_ARM_IDUNA, JSON.stringify(armHistoricoIduna));
-                localStorage.setItem(STORAGE_KEY_ARM_ACHEGAR_LOG, JSON.stringify(armAchegarPedidos));
+                localStorage.setItem(STORAGE_KEY_ARMAZEM_MAT, JSON.stringify(armazemMateriais));
+                localStorage.setItem(STORAGE_KEY_ARMAZEM_ENC, JSON.stringify(armazemEncomendas));
+                localStorage.setItem(STORAGE_KEY_ARMAZEM_IDUNA, JSON.stringify(armazemHistoricoIduna));
+                localStorage.setItem(STORAGE_KEY_ARMAZEM_CHEGAR, JSON.stringify(armazemPedidosChegar));
             } catch (e) {}
-            atualizarBadgesArmazem();
-        }
-
-        function atualizarBadgesArmazem() {
-            let alertas = 0;
-            armItems.forEach(it => {
-                const disp = calcularDisponivelLivre(it);
-                if (it.categoria === "standard") {
-                    const ideal = Math.max(1, Number(it.ideal) || 1);
-                    if ((disp / ideal) < 0.5) alertas++;
-                } else {
-                    if (disp <= 1) alertas++;
-                }
-            });
-
-            const navBadge = document.getElementById("armazem-nav-badge");
-            if (navBadge) {
-                if (alertas > 0) {
-                    navBadge.textContent = alertas;
-                    navBadge.classList.remove("hidden");
-                } else {
-                    navBadge.classList.add("hidden");
-                }
-            }
-
-            const ativasCount = armReservas.filter(r => r.estado === "ativa").length;
-            const openBadge = document.getElementById("arm-open-orders-badge");
-            if (openBadge) openBadge.textContent = ativasCount;
-
-            const closedCount = document.getElementById("iduna-closed-count");
-            if (closedCount) closedCount.textContent = armHistoricoIduna.length;
+            renderizarArmazem();
         }
 
         function mudarSubvistaArmazem(vista) {
-            armSubvistaAtual = vista;
+            subvistaArmazemAtual = vista;
             const vMat = document.getElementById("arm-view-material");
             const vEnc = document.getElementById("arm-view-encomenda");
             const bMat = document.getElementById("btn-arm-sub-material");
@@ -4617,9 +4604,9 @@
         }
 
         function mudarFiltroDestinoArmazem(dest) {
-            armFiltroDestino = dest;
+            filtroDestinoArmazemAtual = dest;
             ["todos", "lucas", "subcontratados"].forEach(d => {
-                const btn = document.getElementById("arm-dest-" + d);
+                const btn = document.getElementById(`arm-dest-${d}`);
                 if (!btn) return;
                 if (d === dest) {
                     btn.className = "px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer";
@@ -4630,39 +4617,18 @@
             renderizarArmazemEncomendas();
         }
 
-        function ajustarFisicoArmazem(id, delta) {
-            const it = armItems.find(x => x.id === id);
-            if (!it) return;
-            it.fisico = Math.max(0, Math.round(((Number(it.fisico) || 0) + delta) * 10) / 10);
-            guardarArmazemLocal();
-            renderizarArmazem();
-        }
-
-        function definirFisicoArmazem(id, valStr) {
-            const it = armItems.find(x => x.id === id);
-            if (!it) return;
-            const v = parseFloat(String(valStr).replace(",", "."));
-            it.fisico = isNaN(v) || v < 0 ? 0 : Math.round(v * 10) / 10;
-            guardarArmazemLocal();
-            renderizarArmazem();
-            mostrarToast(`Físico de ${it.nome} atualizado.`);
-        }
-
-        function definirChegarArmazem(id, valStr) {
-            const it = armItems.find(x => x.id === id);
-            if (!it) return;
-            it.chegar = String(valStr || "0").trim() || "0";
-            guardarArmazemLocal();
-            renderizarArmazem();
-            mostrarToast(`"A Chegar" de ${it.nome} atualizado.`);
+        function toggleBlocoIduna() {
+            const body = document.getElementById("iduna-ready-body");
+            if (!body) return;
+            body.classList.toggle("hidden");
         }
 
         function adicionarMaterialArmazem() {
             const nomeEl = document.getElementById("new-arm-nome");
             const catEl = document.getElementById("new-arm-cat");
-            const fisEl = document.getElementById("new-arm-fisico");
-            const cheEl = document.getElementById("new-arm-chegar");
-            const ideEl = document.getElementById("new-arm-ideal");
+            const fisicoEl = document.getElementById("new-arm-fisico");
+            const chegarEl = document.getElementById("new-arm-chegar");
+            const idealEl = document.getElementById("new-arm-ideal");
 
             const nome = (nomeEl.value || "").trim();
             if (!nome) {
@@ -4671,84 +4637,137 @@
                 return;
             }
 
-            const categoria = catEl.value;
-            const fisico = Math.max(0, parseFloat(fisEl.value) || 0);
-            const chegar = (cheEl.value || "0").trim() || "0";
-            const ideal = Math.max(1, parseFloat(ideEl.value) || 10);
-            const unidade = nome.toLowerCase().includes("orla") ? "m" : "placas";
+            const cat = catEl.value;
+            const fisico = Math.max(0, parseFloat(fisicoEl.value) || 0);
+            const chegarStr = (chegarEl.value || "0").trim();
+            const chegarNum = parseChegarValor(chegarStr);
+            const ideal = Math.max(1, parseFloat(idealEl.value) || 10);
+            const isOrla = nome.toLowerCase().includes("orla");
 
-            armItems.push({
-                id: "arm_" + Date.now(),
+            const novoId = "arm_" + Date.now();
+            armazemMateriais.push({
+                id: novoId,
                 nome,
-                categoria,
-                unidade,
+                ref: "",
+                cat,
+                unidade: isOrla ? "m" : "placas",
                 fisico,
-                chegar,
-                ideal
+                chegar: chegarStr || "0",
+                ideal,
+                minimoAlert: cat === "standard" ? Math.round((ideal * 0.5) * 10) / 10 : 1,
+                updatedAt: Date.now()
             });
 
+            if (chegarNum > 0) {
+                armazemPedidosChegar.push({
+                    id: "pch_" + Date.now(),
+                    matId: novoId,
+                    matNome: nome,
+                    orderNum: "S/N",
+                    qtdInicial: chegarNum,
+                    restante: chegarNum,
+                    dataPrevista: "",
+                    criadoEm: formatarDataHoraAtual()
+                });
+            }
+
             nomeEl.value = "";
-            fisEl.value = "0";
-            cheEl.value = "0";
-            guardarArmazemLocal();
-            renderizarArmazem();
-            mostrarToast(`${nome} adicionado ao Armazém!`);
+            fisicoEl.value = "0";
+            chegarEl.value = "0";
+            salvarArmazem();
+            mostrarToast(`${nome} adicionado ao armazém!`);
+        }
+
+        function alterarFisicoArmazem(id, delta) {
+            const mat = armazemMateriais.find(m => m.id === id);
+            if (!mat) return;
+            mat.fisico = Math.max(0, Math.round(((Number(mat.fisico) || 0) + delta) * 100) / 100);
+            mat.updatedAt = Date.now();
+            salvarArmazem();
+        }
+
+        function definirFisicoArmazem(id, valStr) {
+            const mat = armazemMateriais.find(m => m.id === id);
+            if (!mat) return;
+            const n = parseFloat(String(valStr).replace(",", "."));
+            mat.fisico = isNaN(n) || n < 0 ? 0 : Math.round(n * 100) / 100;
+            mat.updatedAt = Date.now();
+            salvarArmazem();
+            mostrarToast(`Físico de ${mat.nome} atualizado!`);
+        }
+
+        function definirChegarArmazem(id, valStr) {
+            const mat = armazemMateriais.find(m => m.id === id);
+            if (!mat) return;
+            const limpo = (String(valStr || "0")).trim() || "0";
+            const soma = parseChegarValor(limpo);
+            mat.chegar = limpo;
+            mat.updatedAt = Date.now();
+
+            armazemPedidosChegar = armazemPedidosChegar.filter(p => p.matId !== id);
+            if (soma > 0) {
+                armazemPedidosChegar.push({
+                    id: "pch_" + Date.now(),
+                    matId: id,
+                    matNome: mat.nome,
+                    orderNum: "Manual",
+                    qtdInicial: soma,
+                    restante: soma,
+                    dataPrevista: "",
+                    criadoEm: formatarDataHoraAtual()
+                });
+            }
+
+            salvarArmazem();
+            mostrarToast(`A Chegar de ${mat.nome} atualizado (${limpo})!`);
         }
 
         // =================================================================
-        // MODAIS DE ENCOMENDADO ("A CHEGAR") E RECEÇÃO ("CHEGOU")
+        // MODAIS A CHEGAR & RECEBER MATERIAL (COM N.º DE ENCOMENDA)
         // =================================================================
-        function popularSelectMateriaisArmazem(selectId, novoBoxId) {
+        function popularSelectMateriaisArmazem(selectId, incluirNovoOption = true) {
             const sel = document.getElementById(selectId);
             if (!sel) return;
-            const optionsHtml = armItems.map(it => {
-                const disp = calcularDisponivelLivre(it);
-                const che = calcularChegarTotal(it.chegar);
-                return `<option value="${escapeHtml(it.id)}">${escapeHtml(it.nome)} — Físico: ${it.fisico} | A Chegar: ${che} | Disp: ${disp} ${escapeHtml(it.unidade)}</option>`;
-            }).join("");
-            sel.innerHTML = optionsHtml + `<option value="__NOVO__">+ Outro / Novo Material...</option>`;
-            if (novoBoxId) {
-                const box = document.getElementById(novoBoxId);
-                if (box) box.classList.add("hidden");
+            const opcoes = armazemMateriais.map(m =>
+                `<option value="${escapeHtml(m.id)}">${escapeHtml(m.nome)} (${escapeHtml(m.unidade)} • Disp: ${obterDisponivelLivre(m)})</option>`
+            );
+            if (incluirNovoOption) {
+                opcoes.push(`<option value="__NOVO__">+ Novo material não listado...</option>`);
             }
+            sel.innerHTML = opcoes.join("");
         }
 
-        function aoMudarSelectMaterialChegar() {
-            const val = document.getElementById("chegar-mat-select").value;
-            const box = document.getElementById("chegar-novo-mat-box");
-            if (box) {
-                if (val === "__NOVO__") box.classList.remove("hidden");
-                else box.classList.add("hidden");
-            }
-        }
-
-        function abrirModalAChegar(preItemId) {
-            popularSelectMateriaisArmazem("chegar-mat-select", "chegar-novo-mat-box");
+        function abrirModalAChegar(matIdPreSelecionado = "") {
+            popularSelectMateriaisArmazem("chegar-mat-select", true);
             const sel = document.getElementById("chegar-mat-select");
-            if (preItemId && armItems.some(x => x.id === preItemId)) {
-                sel.value = preItemId;
-            }
-            aoMudarSelectMaterialChegar();
-            document.getElementById("chegar-order-num").value = "";
-            document.getElementById("chegar-qty").value = "";
-            const dataPrevEl = document.getElementById("chegar-data-prevista");
-            if (dataPrevEl) {
-                const hoje = new Date();
-                dataPrevEl.value = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+            if (matIdPreSelecionado && armazemMateriais.some(m => m.id === matIdPreSelecionado)) {
+                sel.value = matIdPreSelecionado;
             }
             document.getElementById("chegar-novo-nome").value = "";
+            document.getElementById("chegar-order-num").value = "";
+            document.getElementById("chegar-qty").value = "";
+            document.getElementById("chegar-data-prevista").value = "";
+            aoMudarSelectMaterialChegar();
             toggleModal("arm-chegar-modal", true);
             setTimeout(() => document.getElementById("chegar-order-num").focus(), 50);
         }
 
+        function aoMudarSelectMaterialChegar() {
+            const sel = document.getElementById("chegar-mat-select");
+            const box = document.getElementById("chegar-novo-mat-box");
+            if (!sel || !box) return;
+            if (sel.value === "__NOVO__") box.classList.remove("hidden");
+            else box.classList.add("hidden");
+        }
+
         function confirmarAdicionarAChegar() {
-            const selVal = document.getElementById("chegar-mat-select").value;
+            const sel = document.getElementById("chegar-mat-select");
             const orderNum = (document.getElementById("chegar-order-num").value || "").trim().toUpperCase();
-            const qty = parseFloat(document.getElementById("chegar-qty").value);
-            const dataPrevista = (document.getElementById("chegar-data-prevista")?.value || "").trim();
+            const qty = parseFloat(String(document.getElementById("chegar-qty").value || "").replace(",", "."));
+            const dataPrevista = (document.getElementById("chegar-data-prevista").value || "").trim();
 
             if (!orderNum) {
-                mostrarToast("Indica o N.º de Encomenda.");
+                mostrarToast("Indica o N.º da Encomenda.");
                 document.getElementById("chegar-order-num").focus();
                 return;
             }
@@ -4758,415 +4777,463 @@
                 return;
             }
 
-            let item = null;
-            if (selVal === "__NOVO__") {
+            let matId = sel.value;
+            let matNome = "";
+
+            if (matId === "__NOVO__") {
                 const novoNome = (document.getElementById("chegar-novo-nome").value || "").trim();
-                const novoCat = document.getElementById("chegar-novo-cat").value || "especifico";
+                const novoCat = document.getElementById("chegar-novo-cat").value;
                 if (!novoNome) {
                     mostrarToast("Indica o nome do novo material.");
                     document.getElementById("chegar-novo-nome").focus();
                     return;
                 }
-                const unidade = novoNome.toLowerCase().includes("orla") ? "m" : "placas";
-                item = {
-                    id: "arm_" + Date.now(),
+                matId = "arm_" + Date.now();
+                matNome = novoNome;
+                const isOrla = novoNome.toLowerCase().includes("orla");
+                armazemMateriais.push({
+                    id: matId,
                     nome: novoNome,
-                    categoria: novoCat,
-                    unidade,
+                    ref: "",
+                    cat: novoCat,
+                    unidade: isOrla ? "m" : "placas",
                     fisico: 0,
-                    chegar: 0,
-                    ideal: Math.max(10, qty)
-                };
-                armItems.push(item);
+                    chegar: String(qty),
+                    ideal: novoCat === "standard" ? Math.max(10, Math.ceil(qty)) : 1,
+                    minimoAlert: novoCat === "standard" ? Math.max(5, Math.ceil(qty * 0.5)) : 1,
+                    updatedAt: Date.now()
+                });
             } else {
-                item = armItems.find(x => x.id === selVal);
+                const mat = armazemMateriais.find(m => m.id === matId);
+                if (!mat) return;
+                matNome = mat.nome;
+                mat.updatedAt = Date.now();
             }
 
-            if (!item) return;
-
-            const chegarAnterior = calcularChegarTotal(item.chegar);
-            item.chegar = chegarAnterior > 0 ? `${chegarAnterior}+${qty}` : String(qty);
-
-            armAchegarPedidos.unshift({
-                id: "ach_" + Date.now(),
-                itemId: item.id,
-                nome: item.nome,
-                unidade: item.unidade,
+            armazemPedidosChegar.push({
+                id: "pch_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+                matId,
+                matNome,
                 orderNum,
+                qtdInicial: Math.round(qty * 100) / 100,
+                restante: Math.round(qty * 100) / 100,
                 dataPrevista,
-                qtyInicial: qty,
-                qtyRestante: qty,
                 criadoEm: formatarDataHoraAtual()
             });
 
-            guardarArmazemLocal();
-            renderizarArmazem();
+            sincronizarCampoTextoChegar(matId);
             toggleModal("arm-chegar-modal", false);
-            mostrarToast(`+${qty} ${item.unidade} de ${item.nome} registados A Chegar (Enc. ${orderNum})!`);
+            salvarArmazem();
+            mostrarToast(`Registado ${qty} de ${matNome} A Chegar (Enc. ${orderNum})!`);
         }
 
-        function aoMudarSelectMaterialReceber() {
-            const val = document.getElementById("receber-mat-select").value;
-            const novoBox = document.getElementById("receber-novo-mat-box");
-            const pendBox = document.getElementById("receber-pendentes-box");
-            const pendList = document.getElementById("receber-pendentes-list");
-
-            if (novoBox) {
-                if (val === "__NOVO__") novoBox.classList.remove("hidden");
-                else novoBox.classList.add("hidden");
-            }
-
-            if (!pendBox || !pendList) return;
-            const pendentes = armAchegarPedidos.filter(p => p.itemId === val && p.qtyRestante > 0);
-            if (pendentes.length > 0) {
-                pendBox.classList.remove("hidden");
-                pendList.innerHTML = pendentes.map(p => `
-                    <button type="button" onclick="preencherChegadaDePedido('${p.id}')" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-100/70 border border-blue-200 flex items-center justify-between gap-2 cursor-pointer transition">
-                        <span>
-                            <strong class="font-mono text-blue-950">Enc. ${escapeHtml(p.orderNum)}</strong>
-                            ${p.dataPrevista ? `<span class="text-[10px] font-mono text-slate-500 ml-1">(${escapeHtml(formatarDataCalendarioPT(p.dataPrevista))})</span>` : ""}
-                            <span class="text-slate-600 ml-1">• Falta chegar: <strong>${p.qtyRestante} ${escapeHtml(p.unidade)}</strong></span>
-                        </span>
-                        <span class="text-[10px] font-extrabold text-blue-700 underline shrink-0">Preencher</span>
-                    </button>
-                `).join("");
+        function sincronizarCampoTextoChegar(matId) {
+            const mat = armazemMateriais.find(m => m.id === matId);
+            if (!mat) return;
+            const pendentes = armazemPedidosChegar.filter(p => p.matId === matId && p.restante > 0);
+            if (pendentes.length === 0) {
+                mat.chegar = "0";
+            } else if (pendentes.length === 1) {
+                mat.chegar = String(pendentes[0].restante);
             } else {
-                pendBox.classList.add("hidden");
-                pendList.innerHTML = "";
+                mat.chegar = pendentes.map(p => p.restante).join("+");
             }
         }
 
-        function preencherChegadaDePedido(pedId) {
-            const ped = armAchegarPedidos.find(p => p.id === pedId);
-            if (!ped) return;
-            document.getElementById("receber-qty").value = ped.qtyRestante;
-            document.getElementById("receber-order-num").value = ped.orderNum;
-            document.getElementById("receber-qty").focus();
-        }
-
-        function abrirModalReceberMaterial(preItemId, preOrderNum, preQty) {
-            popularSelectMateriaisArmazem("receber-mat-select", "receber-novo-mat-box");
+        function abrirModalReceberMaterial(matIdPreSelecionado = "", pedidoIdPreSelecionado = "") {
+            popularSelectMateriaisArmazem("receber-mat-select", true);
             const sel = document.getElementById("receber-mat-select");
-            if (preItemId && armItems.some(x => x.id === preItemId)) {
-                sel.value = preItemId;
+            if (matIdPreSelecionado && armazemMateriais.some(m => m.id === matIdPreSelecionado)) {
+                sel.value = matIdPreSelecionado;
             }
-            aoMudarSelectMaterialReceber();
-            document.getElementById("receber-qty").value = preQty ? String(preQty) : "";
-            document.getElementById("receber-order-num").value = preOrderNum ? String(preOrderNum) : "";
-            document.getElementById("receber-fatura").value = "";
             document.getElementById("receber-novo-nome").value = "";
+            document.getElementById("receber-qty").value = "";
+            document.getElementById("receber-order-num").value = "";
+            document.getElementById("receber-fatura").value = "";
+
+            aoMudarSelectMaterialReceber();
+
+            if (pedidoIdPreSelecionado) {
+                selecionarPedidoParaReceber(pedidoIdPreSelecionado);
+            }
+
             toggleModal("arm-receber-modal", true);
             setTimeout(() => document.getElementById("receber-qty").focus(), 50);
         }
 
+        function aoMudarSelectMaterialReceber() {
+            const sel = document.getElementById("receber-mat-select");
+            const boxNovo = document.getElementById("receber-novo-mat-box");
+            const boxPend = document.getElementById("receber-pendentes-box");
+            const listPend = document.getElementById("receber-pendentes-list");
+            if (!sel || !boxNovo || !boxPend || !listPend) return;
+
+            const matId = sel.value;
+            if (matId === "__NOVO__") {
+                boxNovo.classList.remove("hidden");
+                boxPend.classList.add("hidden");
+                return;
+            }
+            boxNovo.classList.add("hidden");
+
+            const pendentes = armazemPedidosChegar.filter(p => p.matId === matId && p.restante > 0);
+            if (pendentes.length > 0) {
+                boxPend.classList.remove("hidden");
+                listPend.innerHTML = pendentes.map(p => `
+                    <button type="button" onclick="selecionarPedidoParaReceber('${p.id}')" class="w-full text-left px-2.5 py-2 rounded-lg bg-white hover:bg-blue-100 border border-blue-200 flex items-center justify-between gap-2 cursor-pointer transition">
+                        <span class="font-bold text-slate-900">Enc. <span class="font-mono text-blue-700">${escapeHtml(p.orderNum)}</span>${p.dataPrevista ? ` • Prev: ${escapeHtml(p.dataPrevista)}` : ""}</span>
+                        <span class="font-mono font-black text-blue-950">Falta: ${p.restante}</span>
+                    </button>
+                `).join("");
+            } else {
+                boxPend.classList.add("hidden");
+                listPend.innerHTML = "";
+            }
+        }
+
+        function selecionarPedidoParaReceber(pedidoId) {
+            const ped = armazemPedidosChegar.find(p => p.id === pedidoId);
+            if (!ped) return;
+            document.getElementById("receber-mat-select").value = ped.matId;
+            document.getElementById("receber-order-num").value = ped.orderNum === "S/N" || ped.orderNum === "Manual" ? "" : ped.orderNum;
+            document.getElementById("receber-qty").value = ped.restante;
+        }
+
         function confirmarReceberMaterial() {
-            const selVal = document.getElementById("receber-mat-select").value;
-            const qty = parseFloat(document.getElementById("receber-qty").value);
-            const orderNum = (document.getElementById("receber-order-num").value || "").trim().toUpperCase();
+            const sel = document.getElementById("receber-mat-select");
+            const qty = parseFloat(String(document.getElementById("receber-qty").value || "").replace(",", "."));
+            const orderNumInput = (document.getElementById("receber-order-num").value || "").trim().toUpperCase();
             const fatura = (document.getElementById("receber-fatura").value || "").trim();
 
             if (!qty || qty <= 0) {
-                mostrarToast("Indica a quantidade que chegou.");
+                mostrarToast("Indica a quantidade que chegou ao armazém.");
                 document.getElementById("receber-qty").focus();
                 return;
             }
 
-            let item = null;
-            if (selVal === "__NOVO__") {
+            let matId = sel.value;
+            let mat = null;
+
+            if (matId === "__NOVO__") {
                 const novoNome = (document.getElementById("receber-novo-nome").value || "").trim();
-                const novoCat = document.getElementById("receber-novo-cat").value || "especifico";
+                const novoCat = document.getElementById("receber-novo-cat").value;
                 if (!novoNome) {
-                    mostrarToast("Indica o nome do novo material.");
+                    mostrarToast("Indica o nome do material recebido.");
                     document.getElementById("receber-novo-nome").focus();
                     return;
                 }
-                const unidade = novoNome.toLowerCase().includes("orla") ? "m" : "placas";
-                item = {
-                    id: "arm_" + Date.now(),
+                matId = "arm_" + Date.now();
+                const isOrla = novoNome.toLowerCase().includes("orla");
+                mat = {
+                    id: matId,
                     nome: novoNome,
-                    categoria: novoCat,
-                    unidade,
-                    fisico: 0,
-                    chegar: 0,
-                    ideal: Math.max(10, qty)
+                    ref: "",
+                    cat: novoCat,
+                    unidade: isOrla ? "m" : "placas",
+                    fisico: qty,
+                    chegar: "0",
+                    ideal: novoCat === "standard" ? Math.max(10, Math.ceil(qty)) : 1,
+                    minimoAlert: novoCat === "standard" ? Math.max(5, Math.ceil(qty * 0.5)) : 1,
+                    updatedAt: Date.now()
                 };
-                armItems.push(item);
+                armazemMateriais.push(mat);
             } else {
-                item = armItems.find(x => x.id === selVal);
+                mat = armazemMateriais.find(m => m.id === matId);
+                if (!mat) return;
+                mat.fisico = Math.round(((Number(mat.fisico) || 0) + qty) * 100) / 100;
+                mat.updatedAt = Date.now();
+
+                const candidatos = armazemPedidosChegar.filter(p => p.matId === matId && p.restante > 0);
+                let alvo = null;
+                if (orderNumInput) {
+                    alvo = candidatos.find(p => p.orderNum.toUpperCase() === orderNumInput);
+                }
+                if (!alvo && candidatos.length > 0) {
+                    alvo = candidatos[0];
+                }
+
+                if (alvo) {
+                    const abate = Math.min(alvo.restante, qty);
+                    alvo.restante = Math.round((alvo.restante - abate) * 100) / 100;
+                    if (!alvo.entregas) alvo.entregas = [];
+                    alvo.entregas.push(qty);
+                    sincronizarCampoTextoChegar(matId);
+                }
             }
 
-            if (!item) return;
-
-            item.fisico = Math.round(((Number(item.fisico) || 0) + qty) * 10) / 10;
-
-            let restanteAbater = qty;
-            const pendentesDoItem = armAchegarPedidos
-                .filter(p => p.itemId === item.id && p.qtyRestante > 0 && (!orderNum || p.orderNum === orderNum))
-                .sort((a, b) => Number(a.id.replace("ach_", "")) - Number(b.id.replace("ach_", "")));
-
-            pendentesDoItem.forEach(p => {
-                if (restanteAbater <= 0) return;
-                const abater = Math.min(p.qtyRestante, restanteAbater);
-                p.qtyRestante = Math.round((p.qtyRestante - abater) * 10) / 10;
-                restanteAbater = Math.round((restanteAbater - abater) * 10) / 10;
+            const encTexto = orderNumInput ? `Enc. ${orderNumInput}` : "Entrada Direta";
+            const fatTexto = fatura ? ` (${fatura})` : "";
+            armazemHistoricoIduna.unshift({
+                id: "idn_rec_" + Date.now(),
+                orderNum: orderNumInput || "RECEÇÃO",
+                dest: "Armazém",
+                tipoMov: "Entrada",
+                matNome: mat.nome,
+                qtd: qty,
+                unidade: mat.unidade,
+                data: formatarDataHoraAtual(),
+                resumo: `ENTRADA • ${encTexto}${fatTexto} • ${mat.nome}: +${qty} ${mat.unidade}`
             });
 
-            armAchegarPedidos = armAchegarPedidos.filter(p => p.qtyRestante > 0);
-            const totalRestanteItem = armAchegarPedidos
-                .filter(p => p.itemId === item.id)
-                .reduce((acc, p) => acc + (Number(p.qtyRestante) || 0), 0);
-            item.chegar = Math.round(totalRestanteItem * 10) / 10;
-
-            armHistoricoIduna.unshift({
-                id: "idu_rec_" + Date.now(),
-                tipoMovimento: "ENTRADA",
-                orderNum: orderNum || "ENTRADA",
-                destino: fatura ? `Receção (${fatura})` : "Receção Armazém",
-                fechadoEm: formatarDataHoraAtual(),
-                linhas: [{
-                    nome: item.nome,
-                    unidade: item.unidade,
-                    reservadoQtd: qty,
-                    consumoReal: qty,
-                    devolvidoLivre: 0
-                }]
-            });
-
-            guardarArmazemLocal();
-            renderizarArmazem();
             toggleModal("arm-receber-modal", false);
-            mostrarToast(`+${qty} ${item.unidade} de ${item.nome} adicionados ao Físico!`);
+            salvarArmazem();
+            mostrarToast(`Chegaram ${qty} ${mat.unidade} de ${mat.nome}! Físico atualizado.`);
         }
 
         function abrirModalReservaOtimizador() {
+            let calcSheets = 1;
+            const kpiSheetsEl = document.getElementById("kpi-sheets");
+            if (kpiSheetsEl) {
+                const n = parseInt(kpiSheetsEl.textContent, 10);
+                if (!isNaN(n) && n > 0) calcSheets = n;
+            }
+
             const refCode = (document.getElementById("opt-ref-code").value || "").trim().toUpperCase();
-            const refDesc = (document.getElementById("opt-ref-desc").value || "").trim();
             const matTipo = document.getElementById("opt-mat-type").value;
-            const sheetsCalc = parseInt(document.getElementById("kpi-sheets").textContent, 10) || 0;
+            const desc = (document.getElementById("opt-ref-desc").value || "").trim();
+            const nomeMat = refCode ? `${refCode}${desc ? " - " + desc : ""}` : matTipo;
 
-            if (sheetsCalc <= 0 && pecasLista.length === 0) {
-                mostrarToast("Calcula primeiro um plano de cortes ou adiciona peças.");
-                return;
+            const isStandard = ["B111", "060", "L121"].some(r => refCode.includes(r)) || matTipo === "Melamina";
+            const tipoBadge = document.getElementById("res-tipo-badge");
+            if (tipoBadge) {
+                tipoBadge.textContent = isStandard ? "Stock Standard" : "Específico / Enc.";
+                tipoBadge.className = isStandard
+                    ? "px-2 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-extrabold uppercase"
+                    : "px-2 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-extrabold uppercase";
             }
 
-            const nomeMat = refCode ? `${refCode} (${refDesc || matTipo})` : `${matTipo} (${document.getElementById("opt-sheet-l").value}×${document.getElementById("opt-sheet-w").value})`;
-            document.getElementById("res-mat-summary").textContent = nomeMat;
+            document.getElementById("res-mat-summary").textContent = `${nomeMat} (${matTipo})`;
+            document.getElementById("res-order-num").value = "";
+            document.getElementById("res-order-date").value = new Date().toISOString().slice(0, 10);
+            document.getElementById("res-dest").value = "Lucas";
 
-            const existente = armItems.find(it =>
-                it.nome.toUpperCase() === (refCode || "").toUpperCase() ||
-                (refCode && it.nome.toUpperCase().includes(refCode))
-            );
-            const tipoCategoria = existente ? existente.categoria : (refCode === "B111" ? "standard" : "especifico");
-
-            const badge = document.getElementById("res-tipo-badge");
-            if (tipoCategoria === "standard") {
-                badge.textContent = "Stock Standard";
-                badge.className = "px-2 py-0.5 rounded bg-blue-900 text-white text-[10px] font-extrabold uppercase";
-            } else {
-                badge.textContent = "Específico / Encomenda";
-                badge.className = "px-2 py-0.5 rounded bg-indigo-900 text-white text-[10px] font-extrabold uppercase";
-            }
-
-            const resDateInput = document.getElementById("res-order-date");
-            if (resDateInput) {
-                const hoje = new Date();
-                resDateInput.value = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
-            }
-
-            document.getElementById("res-sheets-calc").value = sheetsCalc;
+            document.getElementById("res-sheets-calc").value = calcSheets;
             document.getElementById("res-sheets-margin").value = 1;
-            document.getElementById("res-sheets-final").value = sheetsCalc + 1;
+            document.getElementById("res-sheets-final").value = calcSheets + 1;
 
-            const totaisOrla = {};
+            const porOrla = {};
             pecasLista.forEach(p => {
                 if (p.edgeThick > 0 && (p.edgeC > 0 || p.edgeL > 0)) {
-                    const m = ((p.edgeC * p.finalL + p.edgeL * p.finalW + 200) * p.qty) / 1000;
-                    const key = String(p.edgeThick);
-                    totaisOrla[key] = (totaisOrla[key] || 0) + m;
+                    const mm = (p.edgeC * p.finalL + p.edgeL * p.finalW + 200) * p.qty;
+                    const espKey = String(p.edgeThick);
+                    porOrla[espKey] = (porOrla[espKey] || 0) + (mm / 1000);
                 }
             });
 
-            const edgeRows = document.getElementById("res-edge-rows");
-            const espessuras = Object.keys(totaisOrla);
-            if (espessuras.length === 0) {
-                edgeRows.innerHTML = `<p class="text-slate-500 italic">Sem orlas nas peças desta otimização.</p>`;
+            const edgeRowsEl = document.getElementById("res-edge-rows");
+            const espKeys = Object.keys(porOrla).sort((a, b) => parseFloat(b) - parseFloat(a));
+            if (espKeys.length === 0) {
+                edgeRowsEl.innerHTML = `<p class="text-slate-500 italic">Sem orla aplicada nas peças desta otimização.</p>`;
             } else {
-                edgeRows.innerHTML = espessuras.map(esp => {
-                    const calcM = Math.round(totaisOrla[esp] * 10) / 10;
-                    const margemM = 5;
+                edgeRowsEl.innerHTML = espKeys.map(esp => {
+                    const calcM = Math.ceil(porOrla[esp] * 10) / 10;
+                    const margemM = 2;
                     const finalM = Math.round((calcM + margemM) * 10) / 10;
                     return `
-                        <div class="grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-lg border border-rose-200">
-                            <span class="col-span-4 font-bold text-rose-950">Orla ${esp} mm</span>
-                            <input type="number" step="0.1" value="${calcM}" data-edge-calc="${esp}" oninput="atualizarPreviewReserva()" class="col-span-2 font-mono font-bold border border-slate-300 rounded px-1.5 py-1 text-center">
-                            <input type="number" step="0.1" value="${margemM}" data-edge-margin="${esp}" oninput="atualizarPreviewReserva()" class="col-span-2 font-mono font-bold bg-amber-50 border border-amber-300 rounded px-1.5 py-1 text-center">
-                            <input type="number" step="0.1" value="${finalM}" data-edge-final="${esp}" class="col-span-2 font-mono font-black bg-rose-50 border border-rose-300 rounded px-1.5 py-1 text-center">
-                            <span class="col-span-2 text-right font-mono font-bold text-slate-600">m</span>
+                        <div class="p-2.5 rounded-lg bg-white border border-rose-200 space-y-1.5 res-edge-item" data-esp="${esp}">
+                            <div class="font-bold text-rose-950">Orla ${esp} mm</div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <span class="block text-[10px] text-slate-500">Calc. (m)</span>
+                                    <input type="number" step="0.1" min="0" value="${calcM}" oninput="atualizarPreviewReserva()" class="res-edge-calc w-full font-mono font-bold border border-slate-300 rounded px-2 py-1">
+                                </div>
+                                <div>
+                                    <span class="block text-[10px] text-amber-800">Margem (+m)</span>
+                                    <input type="number" step="0.5" min="0" value="${margemM}" oninput="atualizarPreviewReserva()" class="res-edge-margin w-full font-mono font-bold bg-amber-50 border border-amber-300 rounded px-2 py-1">
+                                </div>
+                                <div>
+                                    <span class="block text-[10px] font-bold text-rose-900">A Reservar (m)</span>
+                                    <input type="number" step="0.1" min="0" value="${finalM}" oninput="atualizarPreviewReserva(true)" class="res-edge-final w-full font-mono font-black bg-rose-50 border border-rose-300 rounded px-2 py-1 text-rose-950">
+                                </div>
+                            </div>
                         </div>
                     `;
                 }).join("");
             }
 
-            reservaPendenteModal = {
-                nomeMat,
-                refCode: refCode || matTipo,
-                tipoCategoria,
-                existenteId: existente ? existente.id : null
-            };
-
             atualizarPreviewReserva();
             toggleModal("reserve-modal", true);
-        }
-
-        function atualizarPreviewReserva() {
-            const calc = parseFloat(document.getElementById("res-sheets-calc").value) || 0;
-            const margem = parseFloat(document.getElementById("res-sheets-margin").value) || 0;
-            const finalVal = Math.max(0, calc + margem);
-            document.getElementById("res-sheets-final").value = finalVal;
-            document.getElementById("res-sheets-total-preview").textContent = `Total: ${finalVal} placas`;
-
-            let totalOrlaFinal = 0;
-            document.querySelectorAll("[data-edge-calc]").forEach(inp => {
-                const esp = inp.getAttribute("data-edge-calc");
-                const mInp = document.querySelector(`[data-edge-margin="${esp}"]`);
-                const fInp = document.querySelector(`[data-edge-final="${esp}"]`);
-                const cVal = parseFloat(inp.value) || 0;
-                const mVal = mInp ? (parseFloat(mInp.value) || 0) : 0;
-                const fVal = Math.max(0, Math.round((cVal + mVal) * 10) / 10);
-                if (fInp) fInp.value = fVal;
-                totalOrlaFinal += fVal;
-            });
-            document.getElementById("res-edge-total-preview").textContent = `Total: ${Math.round(totalOrlaFinal * 10) / 10} m`;
+            setTimeout(() => document.getElementById("res-order-num").focus(), 50);
         }
 
         function sincronizarMargemPlacas() {
             const calc = parseFloat(document.getElementById("res-sheets-calc").value) || 0;
-            const finalVal = Math.max(0, parseFloat(document.getElementById("res-sheets-final").value) || 0);
-            const margem = Math.max(0, finalVal - calc);
+            const finalVal = parseFloat(document.getElementById("res-sheets-final").value) || 0;
+            const margem = Math.max(0, Math.round((finalVal - calc) * 100) / 100);
             document.getElementById("res-sheets-margin").value = margem;
             document.getElementById("res-sheets-total-preview").textContent = `Total: ${finalVal} placas`;
         }
 
+        function atualizarPreviewReserva(manualFinalOrla = false) {
+            const calcP = parseFloat(document.getElementById("res-sheets-calc").value) || 0;
+            const margP = parseFloat(document.getElementById("res-sheets-margin").value) || 0;
+            const finalP = Math.max(0, Math.round((calcP + margP) * 100) / 100);
+            document.getElementById("res-sheets-final").value = finalP;
+            document.getElementById("res-sheets-total-preview").textContent = `Total: ${finalP} placas`;
+
+            let somaOrlaFinal = 0;
+            document.querySelectorAll(".res-edge-item").forEach(row => {
+                const cEl = row.querySelector(".res-edge-calc");
+                const mEl = row.querySelector(".res-edge-margin");
+                const fEl = row.querySelector(".res-edge-final");
+                const cVal = parseFloat(cEl.value) || 0;
+                if (manualFinalOrla) {
+                    const fVal = Math.max(0, parseFloat(fEl.value) || 0);
+                    mEl.value = Math.max(0, Math.round((fVal - cVal) * 10) / 10);
+                    somaOrlaFinal += fVal;
+                } else {
+                    const mVal = parseFloat(mEl.value) || 0;
+                    const fVal = Math.max(0, Math.round((cVal + mVal) * 10) / 10);
+                    fEl.value = fVal;
+                    somaOrlaFinal += fVal;
+                }
+            });
+            document.getElementById("res-edge-total-preview").textContent = `Total: ${Math.round(somaOrlaFinal * 10) / 10} m`;
+        }
+
         function confirmarReservaArmazem() {
-            if (!reservaPendenteModal) return;
             const orderNum = (document.getElementById("res-order-num").value || "").trim().toUpperCase();
             if (!orderNum) {
-                mostrarToast("Indica o N.º da Encomenda.");
+                mostrarToast("Indica o N.º da Encomenda para reservar.");
                 document.getElementById("res-order-num").focus();
                 return;
             }
 
-            const dataEncomenda = (document.getElementById("res-order-date")?.value || "").trim();
-            const destino = document.getElementById("res-dest").value;
-            const calcPlacas = parseFloat(document.getElementById("res-sheets-calc").value) || 0;
-            const margemPlacas = parseFloat(document.getElementById("res-sheets-margin").value) || 0;
-            const finalPlacas = parseFloat(document.getElementById("res-sheets-final").value) || 0;
+            const orderDate = (document.getElementById("res-order-date").value || "").trim();
+            const dest = document.getElementById("res-dest").value;
+            const refCode = (document.getElementById("opt-ref-code").value || "").trim().toUpperCase();
+            const matTipo = document.getElementById("opt-mat-type").value;
+            const desc = (document.getElementById("opt-ref-desc").value || "").trim();
+            const nomeMat = refCode ? `${refCode}${desc ? " - " + desc : ""}` : matTipo;
 
-            let itemPlacaId = reservaPendenteModal.existenteId;
-            if (!itemPlacaId) {
-                const novoId = "arm_" + Date.now();
-                armItems.push({
-                    id: novoId,
-                    nome: reservaPendenteModal.nomeMat,
-                    categoria: reservaPendenteModal.tipoCategoria,
+            const isStandard = ["B111", "060", "L121"].some(r => refCode.includes(r)) || matTipo === "Melamina";
+            let matObj = armazemMateriais.find(m =>
+                (refCode && m.nome.toUpperCase().includes(refCode)) ||
+                m.nome.toLowerCase() === nomeMat.toLowerCase()
+            );
+
+            if (!matObj) {
+                matObj = {
+                    id: "arm_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+                    nome: nomeMat,
+                    ref: refCode || "",
+                    cat: isStandard ? "standard" : "especifico",
                     unidade: "placas",
-                    fisico: Math.max(finalPlacas, 10),
-                    chegar: 0,
-                    ideal: Math.max(finalPlacas, 10)
-                });
-                itemPlacaId = novoId;
+                    fisico: 0,
+                    chegar: "0",
+                    ideal: isStandard ? 30 : 1,
+                    minimoAlert: isStandard ? 15 : 1,
+                    updatedAt: Date.now()
+                };
+                armazemMateriais.push(matObj);
             }
 
-            const itensReserva = [];
-            if (finalPlacas > 0) {
-                itensReserva.push({
-                    itemId: itemPlacaId,
-                    nome: reservaPendenteModal.nomeMat,
-                    unidade: "placas",
-                    calcQtd: calcPlacas,
-                    margemQtd: margemPlacas,
-                    reservadoQtd: finalPlacas
+            const calcP = parseFloat(document.getElementById("res-sheets-calc").value) || 0;
+            const margP = parseFloat(document.getElementById("res-sheets-margin").value) || 0;
+            const finalP = Math.max(0, Math.round((calcP + margP) * 100) / 100);
+
+            const novasLinhas = [];
+            if (finalP > 0) {
+                novasLinhas.push({
+                    id: "ln_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+                    matId: matObj.id,
+                    matNome: matObj.nome,
+                    tipo: "Placa",
+                    unidade: matObj.unidade || "placas",
+                    calcQtd: calcP,
+                    margemQtd: margP,
+                    reservadoQtd: finalP
                 });
             }
 
-            document.querySelectorAll("[data-edge-final]").forEach((fInp, idx) => {
-                const esp = fInp.getAttribute("data-edge-final");
-                const cInp = document.querySelector(`[data-edge-calc="${esp}"]`);
-                const mInp = document.querySelector(`[data-edge-margin="${esp}"]`);
-                const fVal = parseFloat(fInp.value) || 0;
+            document.querySelectorAll(".res-edge-item").forEach(row => {
+                const esp = row.getAttribute("data-esp");
+                const cVal = parseFloat(row.querySelector(".res-edge-calc").value) || 0;
+                const mVal = parseFloat(row.querySelector(".res-edge-margin").value) || 0;
+                const fVal = Math.max(0, Math.round((cVal + mVal) * 100) / 100);
                 if (fVal > 0) {
-                    const nomeOrla = `${reservaPendenteModal.refCode} • Orla ${esp}mm`;
-                    let orlaItem = armItems.find(x => x.nome.toUpperCase() === nomeOrla.toUpperCase());
-                    if (!orlaItem) {
-                        orlaItem = {
-                            id: "arm_orla_" + Date.now() + "_" + idx,
-                            nome: nomeOrla,
-                            categoria: "standard",
+                    const orlaNome = `Orla ${esp}mm (${refCode || matTipo})`;
+                    let orlaMat = armazemMateriais.find(m => m.nome.toLowerCase() === orlaNome.toLowerCase());
+                    if (!orlaMat) {
+                        orlaMat = {
+                            id: "arm_orla_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+                            nome: orlaNome,
+                            ref: "",
+                            cat: isStandard ? "standard" : "especifico",
                             unidade: "m",
-                            fisico: 600,
-                            chegar: 0,
-                            ideal: 600
+                            fisico: 0,
+                            chegar: "0",
+                            ideal: isStandard ? 600 : 100,
+                            minimoAlert: isStandard ? 300 : 1,
+                            updatedAt: Date.now()
                         };
-                        armItems.push(orlaItem);
+                        armazemMateriais.push(orlaMat);
                     }
-                    itensReserva.push({
-                        itemId: orlaItem.id,
-                        nome: orlaItem.nome,
+                    novasLinhas.push({
+                        id: "ln_orla_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+                        matId: orlaMat.id,
+                        matNome: orlaMat.nome,
+                        tipo: "Orla",
                         unidade: "m",
-                        calcQtd: cInp ? (parseFloat(cInp.value) || 0) : fVal,
-                        margemQtd: mInp ? (parseFloat(mInp.value) || 0) : 0,
+                        calcQtd: cVal,
+                        margemQtd: mVal,
                         reservadoQtd: fVal
                     });
                 }
             });
 
-            armReservas.unshift({
-                id: "res_" + Date.now(),
-                orderNum,
-                dataEncomenda,
-                destino,
-                estado: "ativa",
-                criadoEm: formatarDataHoraAtual(),
-                itens: itensReserva
-            });
+            if (novasLinhas.length === 0) {
+                mostrarToast("Indica uma quantidade a reservar superior a 0.");
+                return;
+            }
 
-            guardarArmazemLocal();
+            let encExistente = armazemEncomendas.find(e => e.orderNum.toUpperCase() === orderNum);
+            if (encExistente) {
+                encExistente.linhas = encExistente.linhas.concat(novasLinhas);
+                if (orderDate) encExistente.orderDate = orderDate;
+                encExistente.dest = dest;
+                encExistente.status = "Em curso";
+                encExistente.updatedAt = Date.now();
+            } else {
+                armazemEncomendas.unshift({
+                    orderNum,
+                    orderDate: orderDate || new Date().toISOString().slice(0, 10),
+                    dest,
+                    status: "Em curso",
+                    updatedAt: Date.now(),
+                    linhas: novasLinhas
+                });
+            }
+
             toggleModal("reserve-modal", false);
+            salvarArmazem();
+            mostrarToast(`Reservado na Encomenda ${orderNum} (${dest})!`);
             mudarSeparador("tab-armazem");
-            mudarSubvistaArmazem("encomenda");
-            mostrarToast(`Reserva criada para a Encomenda ${orderNum}!`);
         }
 
-        function abrirModalBaixaSemanal(orderId) {
-            const res = armReservas.find(r => r.id === orderId);
-            if (!res) return;
-            baixaModalOrderId = orderId;
-            document.getElementById("baixa-order-title").textContent = res.orderNum;
+        function abrirModalBaixaSemanal(orderNum) {
+            const enc = armazemEncomendas.find(e => e.orderNum === orderNum);
+            if (!enc) return;
 
-            const container = document.getElementById("baixa-linhas-container");
-            container.innerHTML = (res.itens || []).map((it, idx) => {
-                const estimadoReal = Math.max(0, (Number(it.reservadoQtd) || 0) - (Number(it.margemQtd) || 0));
+            encomendaEmBaixaNum = orderNum;
+            document.getElementById("baixa-order-title").textContent = `${orderNum} • ${enc.dest}`;
+
+            const cont = document.getElementById("baixa-linhas-container");
+            cont.innerHTML = enc.linhas.map(ln => {
+                const reservado = Number(ln.reservadoQtd) || 0;
+                const calc = Number(ln.calcQtd) || 0;
+                const margem = Number(ln.margemQtd) || 0;
                 return `
-                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-extrabold text-slate-900">${escapeHtml(it.nome)}</span>
-                            <span class="font-mono text-xs font-bold text-blue-800">Reservado: ${it.reservadoQtd} ${escapeHtml(it.unidade)}</span>
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 baixa-linha-card" data-linha-id="${ln.id}">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-extrabold text-slate-900">${escapeHtml(ln.matNome)} <span class="text-xs font-semibold text-slate-500">(${escapeHtml(ln.tipo)})</span></span>
+                            <span class="font-mono text-xs font-bold text-blue-900 bg-blue-100 px-2 py-0.5 rounded">Reservado: ${reservado} ${escapeHtml(ln.unidade)}</span>
                         </div>
-                        <div class="grid grid-cols-2 gap-2 items-center">
-                            <label class="text-xs font-bold text-slate-700">Consumo Real (${escapeHtml(it.unidade)}):</label>
-                            <input
-                                type="number"
-                                step="any"
-                                min="0"
-                                value="${estimadoReal}"
-                                data-baixa-idx="${idx}"
-                                oninput="atualizarPreviewDevolucaoBaixa()"
-                                class="font-mono font-black bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm text-right"
-                            >
+                        <p class="text-[11px] text-slate-500">Planeado: <span class="font-mono font-bold">${calc}</span> + margem <span class="font-mono font-bold text-amber-800">${margem}</span> ${escapeHtml(ln.unidade)}</p>
+                        <div class="flex items-center justify-between gap-3 pt-1">
+                            <label class="font-bold text-slate-800">Consumo Real (${escapeHtml(ln.unidade)}):</label>
+                            <input type="number" step="any" min="0" value="${reservado}" class="baixa-consumo-input w-28 text-right font-mono font-black text-sm bg-white border border-emerald-400 rounded-lg px-2.5 py-1.5 text-emerald-950 focus:outline-none focus:border-emerald-600">
                         </div>
-                        <p id="baixa-dev-preview-${idx}" class="text-[11px] font-bold text-emerald-700">
-                            Devolve ao Disponível Livre: ${Math.max(0, Math.round(((Number(it.reservadoQtd) || 0) - estimadoReal) * 10) / 10)} ${escapeHtml(it.unidade)}
-                        </p>
                     </div>
                 `;
             }).join("");
@@ -5174,373 +5241,64 @@
             toggleModal("baixa-semanal-modal", true);
         }
 
-        function atualizarPreviewDevolucaoBaixa() {
-            const res = armReservas.find(r => r.id === baixaModalOrderId);
-            if (!res) return;
-            (res.itens || []).forEach((it, idx) => {
-                const inp = document.querySelector(`[data-baixa-idx="${idx}"]`);
-                const prev = document.getElementById(`baixa-dev-preview-${idx}`);
-                if (inp && prev) {
-                    const real = Math.max(0, parseFloat(inp.value) || 0);
-                    const dev = Math.max(0, Math.round(((Number(it.reservadoQtd) || 0) - real) * 10) / 10);
-                    prev.textContent = `Devolve ao Disponível Livre: ${dev} ${it.unidade}`;
-                }
-            });
-        }
-
         function confirmarBaixaSemanal() {
-            const res = armReservas.find(r => r.id === baixaModalOrderId);
-            if (!res) return;
+            if (!encomendaEmBaixaNum) return;
+            const encIdx = armazemEncomendas.findIndex(e => e.orderNum === encomendaEmBaixaNum);
+            if (encIdx < 0) return;
 
-            const linhasFechadas = [];
-            (res.itens || []).forEach((it, idx) => {
-                const inp = document.querySelector(`[data-baixa-idx="${idx}"]`);
-                const consumoReal = Math.max(0, parseFloat(inp ? inp.value : it.reservadoQtd) || 0);
-                const reservadoInicial = Number(it.reservadoQtd) || 0;
-                const devolvidoLivre = Math.max(0, Math.round((reservadoInicial - consumoReal) * 10) / 10);
+            const enc = armazemEncomendas[encIdx];
+            const cards = document.querySelectorAll(".baixa-linha-card");
 
-                const matItem = armItems.find(x => x.id === it.itemId);
-                if (matItem) {
-                    matItem.fisico = Math.max(0, Math.round(((Number(matItem.fisico) || 0) - consumoReal) * 10) / 10);
+            cards.forEach(card => {
+                const linhaId = card.getAttribute("data-linha-id");
+                const ln = enc.linhas.find(l => l.id === linhaId);
+                if (!ln) return;
+
+                const inp = card.querySelector(".baixa-consumo-input");
+                const consumoReal = Math.max(0, parseFloat(inp.value) || 0);
+                const reservado = Number(ln.reservadoQtd) || 0;
+                const sobraMargem = Math.max(0, Math.round((reservado - consumoReal) * 100) / 100);
+
+                const mat = armazemMateriais.find(m => m.id === ln.matId);
+                if (mat) {
+                    mat.fisico = Math.max(0, Math.round(((Number(mat.fisico) || 0) - consumoReal) * 100) / 100);
+                    mat.updatedAt = Date.now();
                 }
 
-                linhasFechadas.push({
-                    nome: it.nome,
-                    unidade: it.unidade,
-                    reservadoQtd: reservadoInicial,
-                    consumoReal,
-                    devolvidoLivre
+                armazemHistoricoIduna.unshift({
+                    id: "idn_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+                    orderNum: enc.orderNum,
+                    dest: enc.dest,
+                    tipoMov: "Saída",
+                    matNome: ln.matNome,
+                    qtd: consumoReal,
+                    unidade: ln.unidade,
+                    sobraMargem,
+                    data: formatarDataHoraAtual(),
+                    resumo: `SAÍDA • Enc. ${enc.orderNum} (${enc.dest}) • ${ln.matNome}: ${consumoReal} ${ln.unidade}${sobraMargem > 0 ? ` (devolveu ${sobraMargem} margem)` : ""}`
                 });
             });
 
-            res.estado = "fechada";
-            res.fechadoEm = formatarDataHoraAtual();
-
-            armHistoricoIduna.unshift({
-                id: "idu_" + Date.now(),
-                tipoMovimento: "SAÍDA",
-                orderNum: res.orderNum,
-                dataEncomenda: res.dataEncomenda || "",
-                destino: res.destino,
-                fechadoEm: res.fechadoEm,
-                linhas: linhasFechadas
-            });
-
-            guardarArmazemLocal();
+            armazemEncomendas.splice(encIdx, 1);
+            encomendaEmBaixaNum = null;
             toggleModal("baixa-semanal-modal", false);
-            renderizarArmazem();
-            mostrarToast(`Baixa da Encomenda ${res.orderNum} fechada e enviada para o Iduna!`);
-        }
-
-        function formatarDataCalendarioPT(isoDate) {
-            if (!isoDate) return "";
-            const partes = String(isoDate).split("-");
-            if (partes.length === 3) {
-                return `${partes[2]}/${partes[1]}/${partes[0]}`;
-            }
-            return isoDate;
-        }
-
-        function renderizarArmazem() {
-            atualizarBadgesArmazem();
-            renderizarArmazemAChegar();
-            renderizarArmazemMateriais();
-            renderizarArmazemEncomendas();
-            renderizarListaIduna();
-        }
-
-        function renderizarArmazemAChegar() {
-            const badge = document.getElementById("arm-achegar-count-badge");
-            const listEl = document.getElementById("arm-achegar-list");
-            if (!listEl) return;
-
-            const pendentes = armAchegarPedidos.filter(p => (Number(p.qtyRestante) || 0) > 0);
-            if (badge) badge.textContent = pendentes.length;
-
-            if (pendentes.length === 0) {
-                listEl.innerHTML = `<div class="col-span-full text-xs text-blue-900/70 italic py-1">Sem pedidos "A Chegar" registados no momento. Clica em <strong>+ Adicionar Pedido A Chegar</strong> para associar uma encomenda.</div>`;
-                return;
-            }
-
-            listEl.innerHTML = pendentes.map(p => {
-                const dataBadge = p.dataPrevista
-                    ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-950 font-mono text-[10px] font-bold">&#128197; ${escapeHtml(formatarDataCalendarioPT(p.dataPrevista))}</span>`
-                    : "";
-                return `
-                    <div class="p-3 rounded-xl bg-white border border-blue-200 flex items-center justify-between gap-2 shadow-2xs">
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="px-2 py-0.5 rounded bg-blue-900 text-white font-mono text-[10px] font-black">Enc. ${escapeHtml(p.orderNum)}</span>
-                                ${dataBadge}
-                                <span class="font-extrabold text-slate-900 truncate">${escapeHtml(p.nome)}</span>
-                            </div>
-                            <p class="text-[11px] text-slate-600 mt-1 font-mono">
-                                A chegar: <strong class="text-blue-800">${p.qtyRestante} ${escapeHtml(p.unidade)}</strong>
-                                ${p.qtyInicial !== p.qtyRestante ? `<span class="text-slate-400"> (de ${p.qtyInicial})</span>` : ""}
-                            </p>
-                        </div>
-                        <button type="button" onclick="abrirModalReceberMaterial('${escapeHtml(p.itemId)}', '${escapeHtml(p.orderNum)}', ${p.qtyRestante})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold cursor-pointer shrink-0">
-                            Chegou
-                        </button>
-                    </div>
-                `;
-            }).join("");
-        }
-
-        function renderizarArmazemMateriais() {
-            const stdGrid = document.getElementById("arm-standard-grid");
-            const espGrid = document.getElementById("arm-especificos-grid");
-            if (!stdGrid || !espGrid) return;
-
-            const renderCard = (it) => {
-                const fisico = Number(it.fisico) || 0;
-                const chegarTotal = calcularChegarTotal(it.chegar);
-                const reservado = calcularReservadoItem(it.id);
-                const disp = calcularDisponivelLivre(it);
-                const ideal = Math.max(1, Number(it.ideal) || 1);
-                const passo = ideal >= 100 ? 10 : 1;
-
-                let isAlerta = false;
-                let badgeHtml = `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[10px] font-extrabold uppercase">OK</span>`;
-                let cardClass = "bg-white border-slate-200";
-                let avisoHtml = "";
-
-                if (it.categoria === "standard") {
-                    const pct = Math.round((disp / ideal) * 100);
-                    if (pct < 50) {
-                        isAlerta = true;
-                        cardClass = "bg-amber-50/70 border-amber-400";
-                        badgeHtml = `<span class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-black uppercase">PEDIR (${pct}%)</span>`;
-                        const falta = Math.max(1, Math.ceil(ideal - disp));
-                        avisoHtml = `<p class="text-[11px] font-extrabold text-amber-950 bg-amber-100 px-2.5 py-1 rounded-lg">&#128228; Disp. Livre &lt; 50% &rarr; Pedir +${falta} ${escapeHtml(it.unidade)}</p>`;
-                    } else {
-                        badgeHtml = `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[10px] font-extrabold uppercase">OK (${pct}%)</span>`;
-                    }
-                } else {
-                    if (disp <= 1) {
-                        isAlerta = true;
-                        cardClass = "bg-rose-50/70 border-rose-400";
-                        badgeHtml = `<span class="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-black uppercase">BAIXO (≤1)</span>`;
-                        avisoHtml = `<p class="text-[11px] font-extrabold text-rose-950 bg-rose-100 px-2.5 py-1 rounded-lg">&#9888; Disponível Livre &le; 1 ${escapeHtml(it.unidade)}</p>`;
-                    }
-                }
-
-                const pedidosDoItem = armAchegarPedidos.filter(p => p.itemId === it.id && p.qtyRestante > 0);
-                const encomendasChegarHtml = pedidosDoItem.length > 0
-                    ? `<div class="flex flex-wrap gap-1 mt-1">${pedidosDoItem.map(p => `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-950 font-mono text-[10px] font-bold">Enc. ${escapeHtml(p.orderNum)}: +${p.qtyRestante}${p.dataPrevista ? ` (${escapeHtml(formatarDataCalendarioPT(p.dataPrevista))})` : ""}</span>`).join("")}</div>`
-                    : "";
-
-                return `
-                    <div class="p-4 rounded-2xl border ${cardClass} shadow-xs flex flex-col justify-between space-y-3">
-                        <div class="space-y-2.5">
-                            <div class="flex items-start justify-between gap-2">
-                                <div>
-                                    <h4 class="text-sm font-extrabold text-slate-900">${escapeHtml(it.nome)}</h4>
-                                    <span class="text-[11px] text-slate-500">Ref./Ideal: <strong>${ideal} ${escapeHtml(it.unidade)}</strong></span>
-                                    ${encomendasChegarHtml}
-                                </div>
-                                ${badgeHtml}
-                            </div>
-
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center bg-slate-50 p-2 rounded-xl border border-slate-200">
-                                <div>
-                                    <span class="block text-[9px] font-bold uppercase text-slate-500">Físico</span>
-                                    <span class="font-mono text-xs font-black text-slate-900">${fisico}</span>
-                                </div>
-                                <div>
-                                    <span class="block text-[9px] font-bold uppercase text-blue-700">A Chegar</span>
-                                    <span class="font-mono text-xs font-black text-blue-800">${formatarChegarDetalhe(it.chegar)}</span>
-                                </div>
-                                <div>
-                                    <span class="block text-[9px] font-bold uppercase text-amber-800">Reservado</span>
-                                    <span class="font-mono text-xs font-black text-amber-900">${reservado}</span>
-                                </div>
-                                <div class="bg-white rounded-lg border border-slate-200 py-0.5">
-                                    <span class="block text-[9px] font-bold uppercase text-emerald-700">Disp. Livre</span>
-                                    <span class="font-mono text-xs font-black ${isAlerta ? 'text-rose-700' : 'text-emerald-800'}">${disp}</span>
-                                </div>
-                            </div>
-
-                            ${avisoHtml}
-                        </div>
-
-                        <div class="pt-2 border-t border-slate-200/70 space-y-2 text-xs">
-                            <div class="flex items-center justify-between gap-1.5">
-                                <span class="text-[11px] font-bold text-slate-600">Físico:</span>
-                                <div class="flex items-center gap-1">
-                                    <button type="button" onclick="ajustarFisicoArmazem('${it.id}', -${passo})" class="w-7 h-7 rounded bg-slate-200 hover:bg-slate-300 font-black cursor-pointer">-${passo}</button>
-                                    <input type="number" step="any" min="0" value="${fisico}" onchange="definirFisicoArmazem('${it.id}', this.value)" class="w-16 text-center font-mono font-bold bg-white border border-slate-300 rounded py-1">
-                                    <button type="button" onclick="ajustarFisicoArmazem('${it.id}', ${passo})" class="w-7 h-7 rounded bg-slate-900 hover:bg-slate-800 text-white font-black cursor-pointer">+${passo}</button>
-                                </div>
-                            </div>
-                            <div class="flex items-center justify-between gap-1.5">
-                                <span class="text-[11px] font-bold text-blue-900">A Chegar:</span>
-                                <div class="flex items-center gap-1">
-                                    <input type="text" value="${escapeHtml(String(it.chegar))}" onchange="definirChegarArmazem('${it.id}', this.value)" placeholder="0 ou 60+40" class="w-24 text-center font-mono font-bold bg-blue-50/70 border border-blue-200 rounded py-1 text-blue-950">
-                                    <button type="button" onclick="abrirModalAChegar('${it.id}')" title="Associar a N.º Encomenda" class="px-2 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-[10px] cursor-pointer">+Enc</button>
-                                    <button type="button" onclick="abrirModalReceberMaterial('${it.id}')" title="Registar chegada ao físico" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[10px] cursor-pointer">Chegou</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            };
-
-            const stdItems = armItems.filter(x => x.categoria === "standard");
-            const espItems = armItems.filter(x => x.categoria !== "standard");
-
-            stdGrid.innerHTML = stdItems.map(renderCard).join("");
-            espGrid.innerHTML = espItems.map(renderCard).join("");
-        }
-
-        function renderizarArmazemEncomendas() {
-            const grid = document.getElementById("arm-orders-grid");
-            if (!grid) return;
-
-            const termo = ((document.getElementById("arm-order-search") || {}).value || "").trim().toLowerCase();
-
-            const ativas = armReservas.filter(r => {
-                if (r.estado !== "ativa") return false;
-                if (armFiltroDestino === "lucas" && r.destino !== "Lucas") return false;
-                if (armFiltroDestino === "subcontratados" && r.destino === "Lucas") return false;
-                if (termo) {
-                    const matchNum = (r.orderNum || "").toLowerCase().includes(termo);
-                    const matchData = (r.dataEncomenda || "").toLowerCase().includes(termo) || formatarDataCalendarioPT(r.dataEncomenda).toLowerCase().includes(termo);
-                    const matchDest = (r.destino || "").toLowerCase().includes(termo);
-                    const matchItem = (r.itens || []).some(it => (it.nome || "").toLowerCase().includes(termo));
-                    if (!matchNum && !matchData && !matchDest && !matchItem) return false;
-                }
-                return true;
-            });
-
-            if (ativas.length === 0) {
-                grid.innerHTML = `<div class="col-span-full bg-slate-50 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-slate-500 text-xs sm:text-sm">
-                    Nenhuma encomenda ativa encontrada com este filtro. Usa <strong>Reservar no Armazém</strong> no Otimizador de Cortes para criar uma nova reserva.
-                </div>`;
-                return;
-            }
-
-            grid.innerHTML = ativas.map(r => {
-                const destBadge = r.destino === "Lucas"
-                    ? `<span class="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[11px] font-extrabold">Lucas</span>`
-                    : `<span class="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-900 text-[11px] font-extrabold">Subcontratado: ${escapeHtml(r.destino)}</span>`;
-
-                const linhasHtml = (r.itens || []).map(it => `
-                    <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-b-0 text-xs">
-                        <span class="font-bold text-slate-800">${escapeHtml(it.nome)}</span>
-                        <span class="font-mono text-slate-700 whitespace-nowrap">
-                            Calc: <strong>${it.calcQtd}</strong> + Margem: <strong class="text-amber-800">${it.margemQtd}</strong> = <strong class="text-blue-900">${it.reservadoQtd} ${escapeHtml(it.unidade)}</strong>
-                        </span>
-                    </div>
-                `).join("");
-
-                return `
-                    <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col justify-between space-y-3">
-                        <div class="space-y-2">
-                            <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
-                                <div>
-                                    <span class="text-[10px] font-bold uppercase text-slate-400 block">Encomenda</span>
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <h4 class="text-base font-black font-mono text-slate-900">${escapeHtml(r.orderNum)}</h4>
-                                        ${r.dataEncomenda ? `<span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[11px] font-bold text-slate-700">&#128197; ${formatarDataCalendarioPT(r.dataEncomenda)}</span>` : ""}
-                                    </div>
-                                </div>
-                                ${destBadge}
-                            </div>
-                            <div class="divide-y divide-slate-100">${linhasHtml}</div>
-                        </div>
-
-                        <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                            <span class="text-[11px] text-slate-400">Criada: ${escapeHtml(r.criadoEm || "")}</span>
-                            <button type="button" onclick="abrirModalBaixaSemanal('${r.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold cursor-pointer">
-                                &#10003; Dar Baixa Semanal
-                            </button>
-                        </div>
-                    </div>
-                `;
-            }).join("");
-        }
-
-        function toggleBlocoIduna() {
-            blocoIdunaAberto = !blocoIdunaAberto;
-            const body = document.getElementById("iduna-ready-body");
-            const icon = document.getElementById("iduna-toggle-icon");
-            if (body) {
-                if (blocoIdunaAberto) body.classList.remove("hidden");
-                else body.classList.add("hidden");
-            }
-            if (icon) icon.textContent = blocoIdunaAberto ? "▼ Abrir / Fechar" : "► Abrir / Fechar";
-        }
-
-        function renderizarListaIduna() {
-            const content = document.getElementById("iduna-ready-content");
-            if (!content) return;
-
-            if (armHistoricoIduna.length === 0) {
-                content.innerHTML = `<p class="text-slate-500 italic">Ainda não há baixas fechadas nesta semana.</p>`;
-                return;
-            }
-
-            content.innerHTML = armHistoricoIduna.map(h => {
-                const isEntrada = h.tipoMovimento === "ENTRADA";
-                const movBadge = isEntrada
-                    ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[10px] font-black">ENTRADA</span>`
-                    : `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-950 text-[10px] font-black">SAÍDA</span>`;
-                const dataEncTxt = h.dataEncomenda ? ` <span class="text-xs font-mono font-bold text-slate-600">(${escapeHtml(formatarDataCalendarioPT(h.dataEncomenda))})</span>` : "";
-
-                const linhasTxt = (h.linhas || []).map(l => {
-                    if (isEntrada) {
-                        return `<li class="flex justify-between gap-2">
-                            <span>&#8226; <strong>${escapeHtml(l.nome)}</strong></span>
-                            <span class="font-mono font-bold text-emerald-800">+${l.consumoReal} ${escapeHtml(l.unidade)} no Físico</span>
-                        </li>`;
-                    }
-                    return `<li class="flex justify-between gap-2">
-                        <span>&#8226; <strong>${escapeHtml(l.nome)}</strong></span>
-                        <span class="font-mono">Consumo real: <strong>${l.consumoReal} ${escapeHtml(l.unidade)}</strong> <span class="text-emerald-700">(Devolve: ${l.devolvidoLivre})</span></span>
-                    </li>`;
-                }).join("");
-
-                return `
-                    <div class="p-3 rounded-xl bg-white border border-emerald-200 space-y-1.5">
-                        <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-1">
-                            <div class="flex items-center gap-2">
-                                ${movBadge}
-                                <span class="font-mono font-black text-slate-900">Enc. ${escapeHtml(h.orderNum)}</span>${dataEncTxt}
-                                <span class="text-xs font-bold text-slate-600">• ${escapeHtml(h.destino)}</span>
-                            </div>
-                            <span class="text-[10px] text-slate-400">${escapeHtml(h.fechadoEm || "")}</span>
-                        </div>
-                        <ul class="space-y-1 text-xs text-slate-800">${linhasTxt}</ul>
-                    </div>
-                `;
-            }).join("");
-        }
-
-        function gerarTextoListaIduna() {
-            return armHistoricoIduna.map(h => {
-                const isEntrada = h.tipoMovimento === "ENTRADA";
-                const dataEncStr = h.dataEncomenda ? ` [${formatarDataCalendarioPT(h.dataEncomenda)}]` : "";
-                const itensStr = (h.linhas || []).map(l =>
-                    isEntrada
-                        ? `  - ${l.nome}: +${l.consumoReal} ${l.unidade} (Entrada Físico)`
-                        : `  - ${l.nome}: ${l.consumoReal} ${l.unidade} (Reservado: ${l.reservadoQtd}, Devolve: ${l.devolvidoLivre})`
-                ).join("\n");
-                return `[${h.tipoMovimento || "SAÍDA"}] Enc. ${h.orderNum}${dataEncStr} | ${h.destino}\n${itensStr}`;
-            }).join("\n\n");
+            salvarArmazem();
+            mostrarToast(`Baixa da Enc. ${enc.orderNum} concluída! Margens devolvidas ao Disponível Livre.`);
         }
 
         function copiarListaIduna() {
-            if (armHistoricoIduna.length === 0) {
-                mostrarToast("Não há movimentos fechados para copiar.");
+            if (armazemHistoricoIduna.length === 0) {
+                mostrarToast("Ainda não há movimentos fechados para o Iduna.");
                 return;
             }
-            const texto = gerarTextoListaIduna();
+            const texto = "MOVIMENTOS SEMANAIS PARA IDUNA (ENTRADAS E SAÍDAS DIVERSAS):\n" +
+                armazemHistoricoIduna.map(h => `- ${h.resumo} [${h.data}]`).join("\n");
+
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(texto).then(() => {
                     mostrarToast("Lista copiada para colar no Iduna!");
                 }).catch(() => {
-                    mostrarToast("Lista gerada.");
+                    mostrarToast("Lista preparada.");
                 });
             } else {
                 const tmp = document.createElement("textarea");
@@ -5554,10 +5312,268 @@
         }
 
         function limparHistoricoIduna() {
-            armHistoricoIduna = [];
-            guardarArmazemLocal();
-            renderizarListaIduna();
-            mostrarToast("Histórico semanal do Iduna limpo.");
+            armazemHistoricoIduna = [];
+            salvarArmazem();
+            mostrarToast("Lista semanal do Iduna limpa.");
+        }
+
+        function renderizarArmazem() {
+            const stdGrid = document.getElementById("arm-standard-grid");
+            const espGrid = document.getElementById("arm-especificos-grid");
+            const navBadge = document.getElementById("armazem-nav-badge");
+            const openOrdersBadge = document.getElementById("arm-open-orders-badge");
+
+            if (!stdGrid || !espGrid) return;
+
+            renderizarPainelAChegar();
+
+            let alertasCount = 0;
+
+            function criarCartaoMaterial(m) {
+                const fisico = Number(m.fisico) || 0;
+                const chegar = obterTotalChegarMaterial(m.id);
+                const chegarDetalhe = formatarChegarDetalhe(m.id);
+                const reservado = obterReservadoMaterial(m.id);
+                const dispLivre = obterDisponivelLivre(m);
+                const ideal = Math.max(1, Number(m.ideal) || 1);
+
+                let emAlerta = false;
+                let badgeHtml = `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[10px] font-extrabold uppercase">OK</span>`;
+                let cardStyle = "bg-white border-slate-200";
+                let alertaMsg = "";
+
+                if (m.cat === "standard") {
+                    const pctDisp = Math.round((dispLivre / ideal) * 100);
+                    if (pctDisp <= 20) {
+                        emAlerta = true;
+                        alertasCount++;
+                        cardStyle = "bg-rose-50/80 border-rose-400 ring-1 ring-rose-300";
+                        badgeHtml = `<span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-black uppercase">CRÍTICO (${pctDisp}%)</span>`;
+                        alertaMsg = `<p class="text-[11px] font-extrabold text-rose-900 bg-rose-100 px-2.5 py-1 rounded-lg">&#9888; Disp. Livre abaixo de 50% (Ideal: ${ideal} ${escapeHtml(m.unidade)})</p>`;
+                    } else if (pctDisp < 50) {
+                        emAlerta = true;
+                        alertasCount++;
+                        cardStyle = "bg-amber-50/80 border-amber-400";
+                        badgeHtml = `<span class="px-2 py-0.5 rounded-md bg-amber-500 text-slate-950 text-[10px] font-black uppercase">PEDIR (${pctDisp}%)</span>`;
+                        alertaMsg = `<p class="text-[11px] font-extrabold text-amber-950 bg-amber-100 px-2.5 py-1 rounded-lg">&#128228; Disp. Livre &lt; 50% (mín. ${Math.round(ideal * 0.5)} ${escapeHtml(m.unidade)})</p>`;
+                    } else {
+                        badgeHtml = `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[10px] font-extrabold uppercase">OK (${pctDisp}%)</span>`;
+                    }
+                } else {
+                    if (dispLivre <= 1) {
+                        emAlerta = true;
+                        alertasCount++;
+                        cardStyle = "bg-rose-50/80 border-rose-300";
+                        badgeHtml = `<span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-900 text-[10px] font-extrabold uppercase">BAIXO (≤1)</span>`;
+                        alertaMsg = `<p class="text-[11px] font-bold text-rose-900 bg-rose-100/80 px-2.5 py-1 rounded-lg">&#9888; Disponível Livre ≤ 1 ${escapeHtml(m.unidade)}</p>`;
+                    }
+                }
+
+                const passo = ideal >= 100 ? 10 : 1;
+                const refBadge = m.ref
+                    ? `<span class="font-mono text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 px-1.5 py-0.5 rounded">Ref: ${escapeHtml(m.ref)}</span>`
+                    : "";
+
+                return `
+                    <div class="p-4 rounded-2xl border ${cardStyle} shadow-xs flex flex-col justify-between space-y-3">
+                        <div class="space-y-2.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <h4 class="text-sm font-extrabold text-slate-900 leading-tight">${escapeHtml(m.nome)}</h4>
+                                    <div class="flex items-center gap-1.5 mt-1">
+                                        ${refBadge}
+                                        <span class="text-[11px] text-slate-500">Unid: <strong>${escapeHtml(m.unidade)}</strong>${m.cat === "standard" ? ` • Ideal: <strong>${ideal}</strong>` : ""}</span>
+                                    </div>
+                                </div>
+                                ${badgeHtml}
+                            </div>
+
+                            <!-- 4 Caixas: Físico | A Chegar | Reservado | Disponível Livre -->
+                            <div class="grid grid-cols-2 gap-1.5 text-center">
+                                <div class="p-2 rounded-xl bg-slate-50 border border-slate-200">
+                                    <span class="text-[10px] font-bold uppercase text-slate-500 block">Físico</span>
+                                    <strong class="font-mono text-sm font-black text-slate-900">${fisico}</strong>
+                                </div>
+                                <div class="p-2 rounded-xl bg-blue-50/80 border border-blue-200">
+                                    <span class="text-[10px] font-bold uppercase text-blue-800 block">A Chegar</span>
+                                    <strong class="font-mono text-sm font-black text-blue-950">${chegar}</strong>
+                                    ${chegar > 0 && chegarDetalhe !== String(chegar) ? `<span class="block text-[9px] font-mono text-blue-700 truncate" title="${escapeHtml(chegarDetalhe)}">${escapeHtml(chegarDetalhe)}</span>` : ""}
+                                </div>
+                                <div class="p-2 rounded-xl bg-amber-50/80 border border-amber-200">
+                                    <span class="text-[10px] font-bold uppercase text-amber-800 block">Reservado</span>
+                                    <strong class="font-mono text-sm font-black text-amber-950">${reservado}</strong>
+                                </div>
+                                <div class="p-2 rounded-xl ${dispLivre < 0 ? "bg-rose-100 border-rose-300" : "bg-emerald-50 border-emerald-200"} border">
+                                    <span class="text-[10px] font-bold uppercase ${dispLivre < 0 ? "text-rose-900" : "text-emerald-800"} block">Disp. Livre</span>
+                                    <strong class="font-mono text-sm font-black ${dispLivre < 0 ? "text-rose-950" : "text-emerald-950"}">${dispLivre}</strong>
+                                </div>
+                            </div>
+
+                            ${alertaMsg}
+                        </div>
+
+                        <!-- Controlos Rápidos de Físico e A Chegar -->
+                        <div class="pt-2.5 border-t border-slate-200/70 space-y-2 text-xs">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-bold text-slate-600">Ajustar Físico:</span>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="alterarFisicoArmazem('${m.id}', -${passo})" class="w-7 h-7 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-900 font-black cursor-pointer">-${passo}</button>
+                                    <input type="number" step="any" min="0" value="${fisico}" onchange="definirFisicoArmazem('${m.id}', this.value)" class="w-16 text-center font-mono font-bold bg-white border border-slate-300 rounded-lg py-1 px-1">
+                                    <button type="button" onclick="alterarFisicoArmazem('${m.id}', ${passo})" class="w-7 h-7 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-black cursor-pointer">+${passo}</button>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between gap-1.5">
+                                <span class="text-[11px] font-bold text-blue-900">A Chegar:</span>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="abrirModalAChegar('${m.id}')" class="px-2 py-1 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-950 font-extrabold text-[11px] cursor-pointer">+ Enc.</button>
+                                    <button type="button" onclick="abrirModalReceberMaterial('${m.id}')" class="px-2 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-950 font-extrabold text-[11px] cursor-pointer">&#10003; Chegou</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const stdItems = armazemMateriais.filter(m => m.cat === "standard");
+            const espItems = armazemMateriais.filter(m => m.cat !== "standard");
+
+            stdGrid.innerHTML = stdItems.map(criarCartaoMaterial).join("");
+            espGrid.innerHTML = espItems.length > 0
+                ? espItems.map(criarCartaoMaterial).join("")
+                : `<div class="col-span-full p-6 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">Sem materiais específicos registados.</div>`;
+
+            if (openOrdersBadge) {
+                openOrdersBadge.textContent = armazemEncomendas.length;
+            }
+
+            if (navBadge) {
+                if (alertasCount > 0) {
+                    navBadge.textContent = alertasCount;
+                    navBadge.classList.remove("hidden");
+                } else {
+                    navBadge.classList.add("hidden");
+                }
+            }
+
+            renderizarArmazemEncomendas();
+        }
+
+        function renderizarPainelAChegar() {
+            const badge = document.getElementById("arm-achegar-count-badge");
+            const listaEl = document.getElementById("arm-achegar-list");
+            if (!badge || !listaEl) return;
+
+            const pendentes = armazemPedidosChegar.filter(p => (Number(p.restante) || 0) > 0);
+            badge.textContent = pendentes.length;
+
+            if (pendentes.length === 0) {
+                listaEl.innerHTML = `<div class="col-span-full text-xs text-blue-900/70 italic py-1">Nenhum pedido pendente marcado como "A Chegar" de momento.</div>`;
+                return;
+            }
+
+            listaEl.innerHTML = pendentes.map(p => {
+                const mat = armazemMateriais.find(m => m.id === p.matId);
+                const unid = mat ? mat.unidade : "unds";
+                const parcialTxt = p.entregas && p.entregas.length > 0
+                    ? ` • Recebido: ${p.entregas.join("+")} / ${p.qtdInicial}`
+                    : "";
+                return `
+                    <div class="p-3 rounded-xl bg-white border border-blue-200 flex items-center justify-between gap-2 shadow-2xs">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-mono text-[11px] font-black px-2 py-0.5 rounded bg-blue-100 text-blue-950">Enc. ${escapeHtml(p.orderNum)}</span>
+                                ${p.dataPrevista ? `<span class="text-[10px] font-semibold text-slate-500">Prev: ${escapeHtml(p.dataPrevista)}</span>` : ""}
+                            </div>
+                            <p class="font-extrabold text-slate-900 truncate mt-1">${escapeHtml(p.matNome)}</p>
+                            <p class="font-mono text-xs font-black text-blue-800">Falta chegar: ${p.restante} ${escapeHtml(unid)}<span class="font-sans font-normal text-[10px] text-slate-500">${parcialTxt}</span></p>
+                        </div>
+                        <button type="button" onclick="abrirModalReceberMaterial('${escapeHtml(p.matId)}', '${escapeHtml(p.id)}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 cursor-pointer">
+                            Dar Entrada
+                        </button>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function renderizarArmazemEncomendas() {
+            const ordersGrid = document.getElementById("arm-orders-grid");
+            const idunaContent = document.getElementById("iduna-ready-content");
+            const idunaCount = document.getElementById("iduna-closed-count");
+            if (!ordersGrid || !idunaContent) return;
+
+            const termo = ((document.getElementById("arm-order-search") || {}).value || "").trim().toLowerCase();
+
+            const filtradas = armazemEncomendas.filter(enc => {
+                if (filtroDestinoArmazemAtual === "lucas" && enc.dest !== "Lucas") return false;
+                if (filtroDestinoArmazemAtual === "subcontratados" && enc.dest === "Lucas") return false;
+                if (termo) {
+                    const matchEnc = (enc.orderNum || "").toLowerCase().includes(termo) || (enc.dest || "").toLowerCase().includes(termo);
+                    const matchLinhas = Array.isArray(enc.linhas) && enc.linhas.some(l => (l.matNome || "").toLowerCase().includes(termo));
+                    return matchEnc || matchLinhas;
+                }
+                return true;
+            });
+
+            if (filtradas.length === 0) {
+                ordersGrid.innerHTML = `
+                    <div class="col-span-full p-8 rounded-2xl border border-dashed border-slate-300 text-center text-xs sm:text-sm text-slate-500">
+                        Nenhuma encomenda ativa neste filtro. Usa o botão <strong>Reservar no Armazém</strong> no Otimizador de Cortes.
+                    </div>
+                `;
+            } else {
+                ordersGrid.innerHTML = filtradas.map(enc => {
+                    const destBadge = enc.dest === "Lucas"
+                        ? `<span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-extrabold">Lucas</span>`
+                        : `<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 text-[10px] font-extrabold">Subcontratado: ${escapeHtml(enc.dest)}</span>`;
+
+                    const linhasHtml = (enc.linhas || []).map(ln => `
+                        <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-b-0 text-xs">
+                            <div>
+                                <span class="font-bold text-slate-900">${escapeHtml(ln.matNome)}</span>
+                                <span class="block text-[10px] text-slate-500">${escapeHtml(ln.tipo)} • Calc: <span class="font-mono">${ln.calcQtd}</span> + Margem: <span class="font-mono text-amber-800">${ln.margemQtd}</span></span>
+                            </div>
+                            <span class="font-mono font-black text-sm text-blue-950 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-lg">${ln.reservadoQtd} ${escapeHtml(ln.unidade)}</span>
+                        </div>
+                    `).join("");
+
+                    return `
+                        <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col justify-between space-y-3">
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="font-mono text-sm font-black text-slate-900">Enc. ${escapeHtml(enc.orderNum)}</span>
+                                        ${enc.orderDate ? `<span class="font-mono text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">${escapeHtml(enc.orderDate)}</span>` : ""}
+                                        ${destBadge}
+                                    </div>
+                                    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-950 text-[10px] font-extrabold uppercase">${escapeHtml(enc.status || "Em curso")}</span>
+                                </div>
+                                <div class="divide-y divide-slate-100">
+                                    ${linhasHtml}
+                                </div>
+                            </div>
+
+                            <div class="pt-2 border-t border-slate-100 flex justify-end">
+                                <button type="button" onclick="abrirModalBaixaSemanal('${escapeHtml(enc.orderNum)}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-xs cursor-pointer">
+                                    &#10003; Dar Baixa Semanal
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join("");
+            }
+
+            if (idunaCount) idunaCount.textContent = armazemHistoricoIduna.length;
+
+            if (armazemHistoricoIduna.length === 0) {
+                idunaContent.innerHTML = `<p class="text-xs text-slate-500 italic">Ainda não há baixas semanais fechadas esta semana.</p>`;
+            } else {
+                idunaContent.innerHTML = armazemHistoricoIduna.map(h => `
+                    <div class="p-2.5 rounded-xl bg-white border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span class="font-bold text-slate-900">${escapeHtml(h.resumo)}</span>
+                        <span class="text-[11px] text-slate-500 font-mono">${escapeHtml(h.data)}</span>
+                    </div>
+                `).join("");
+            }
         }
 
         function escapeHtml(str) {
@@ -5566,41 +5582,34 @@
                 .replace(/</g, "&lt;")
                 .replace(/>/g, "&gt;")
                 .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#039;");
+                .replace(/'/g, "&#39;");
         }
 
-        document.addEventListener("DOMContentLoaded", function() {
-            let jaDesbloqueado = false;
+        window.addEventListener("DOMContentLoaded", () => {
             try {
-                jaDesbloqueado = sessionStorage.getItem(STORAGE_KEY_SESSION) === "true";
+                if (sessionStorage.getItem(STORAGE_KEY_SESSION) === "true") {
+                    const lockEl = document.getElementById("lock-screen");
+                    if (lockEl) lockEl.classList.add("hidden");
+                } else {
+                    const pinInput = document.getElementById("pin-input");
+                    if (pinInput) setTimeout(() => pinInput.focus(), 50);
+                }
             } catch (e) {}
 
-            const lockEl = document.getElementById("lock-screen");
             const pinInput = document.getElementById("pin-input");
-
-            if (jaDesbloqueado && lockEl) {
-                lockEl.classList.add("hidden");
-            } else if (pinInput) {
-                setTimeout(() => pinInput.focus(), 60);
-            }
-
             if (pinInput) {
-                pinInput.addEventListener("keydown", function(e) {
-                    if (e.key === "Enter") {
-                        e.preventDefault();
-                        verificarPin();
-                    }
+                pinInput.addEventListener("keydown", (e) => {
+                    if (e.key === "Enter") verificarPin();
                 });
             }
 
             carregarCatalogo();
+            carregarTodos();
             carregarRotinas();
             carregarStock();
-            carregarTodos();
             carregarArmazem();
             descodificarCodigoEncomenda();
             aoMudarMaterial();
-            atualizarPreviewPeca();
             executarOtimizacao(false);
         });
     </script>
