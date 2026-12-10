@@ -1,3 +1,4 @@
+Aqui tens o código HTML completo atualizado para que, ao imprimir / guardar em PDF no Otimizador de Cortes, seja também incluída a tabela completa com Etiqueta, Medida Final & Esp., Formato / Orla, Folgas Aplicadas, Medida de Corte e Qtd. (ocultando apenas os botões de ação e caixas de entrada na impressão):
 <!DOCTYPE html>
 <html lang="pt-PT">
 <head>
@@ -30,6 +31,18 @@
       .no-print {
         display: none !important;
       }
+      .print-only-table-wrap {
+        display: block !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin-bottom: 16px !important;
+      }
+      .print-qty-input {
+        border: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+        width: auto !important;
+      }
       .sheet-card {
         break-inside: avoid;
         page-break-inside: avoid;
@@ -41,6 +54,10 @@
         background-color: #1e293b !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
+      }
+      .mp-print-card {
+        border: 2px solid #000000 !important;
+        box-shadow: none !important;
       }
     }
   </style>
@@ -728,8 +745,8 @@
       </div>
 
       <!-- SECÇÃO 3: ADICIONAR PEÇAS À LISTA -->
-      <div class="no-print bg-white rounded-2xl shadow-xs border border-slate-200 p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+      <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 space-y-4 mp-print-card">
+        <div class="no-print flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
             <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
               <span class="w-2.5 h-6 bg-blue-600 rounded-full inline-block"></span>
@@ -747,7 +764,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-3 items-end" onkeydown="if(event.key==='Enter'){event.preventDefault(); adicionarPeca();}">
+        <div class="no-print grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-3 items-end" onkeydown="if(event.key==='Enter'){event.preventDefault(); adicionarPeca();}">
           <div class="lg:col-span-2">
             <label class="block text-xs font-bold text-slate-700 mb-1">Comp. Final (mm)</label>
             <input type="number" id="piece-l" placeholder="Ex: 1500" min="1" oninput="atualizarPreviewPeca()" class="w-full font-mono bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-sm font-bold focus:outline-none focus:border-blue-600">
@@ -796,7 +813,7 @@
           </div>
         </div>
 
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-slate-100" onkeydown="if(event.key==='Enter'){event.preventDefault(); adicionarPeca();}">
+        <div class="no-print flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-slate-100" onkeydown="if(event.key==='Enter'){event.preventDefault(); adicionarPeca();}">
           <div class="w-full md:w-64">
             <input type="text" id="piece-label" placeholder="Etiqueta / Nota (ex: Tampo, Porta)" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-blue-600">
           </div>
@@ -815,12 +832,12 @@
         </div>
 
         <!-- Tabela Acumulada de Peças -->
-        <div id="pieces-table-wrapper" class="hidden pt-2 space-y-3">
+        <div id="pieces-table-wrapper" class="hidden pt-2 space-y-3 print-only-table-wrap">
           <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-100 px-3.5 py-2.5 rounded-xl border border-slate-200">
             <span id="pieces-summary-counter" class="text-xs sm:text-sm font-extrabold text-slate-900">
               Total: 0 peças em 0 medidas diferentes
             </span>
-            <button type="button" onclick="executarOtimizacao(true)" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-blue-400 text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer">
+            <button type="button" onclick="executarOtimizacao(true)" class="no-print px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-blue-400 text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer">
               &#9654; Otimizar Planos de Corte
             </button>
           </div>
@@ -834,7 +851,7 @@
                   <th class="py-2.5 px-3">Folgas Aplicadas</th>
                   <th class="py-2.5 px-3 text-blue-950 bg-blue-50">Medida de Corte</th>
                   <th class="py-2.5 px-3 text-center">Qtd.</th>
-                  <th class="py-2.5 px-3 text-right">Ações</th>
+                  <th class="no-print py-2.5 px-3 text-right">Ações</th>
                 </tr>
               </thead>
               <tbody id="pieces-tbody" class="divide-y divide-slate-200"></tbody>
@@ -881,7 +898,7 @@
         </div>
 
         <!-- Resumo Automático de Orlas -->
-        <div id="auto-edge-summary-card" class="hidden bg-white rounded-2xl shadow-xs border border-slate-200 p-4 sm:p-5 space-y-3">
+        <div id="auto-edge-summary-card" class="hidden bg-white rounded-2xl shadow-xs border border-slate-200 p-4 sm:p-5 space-y-3 mp-print-card">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
             <h3 class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
               <span class="w-2 h-5 bg-rose-600 rounded-full inline-block"></span>
@@ -893,7 +910,7 @@
         </div>
 
         <!-- Legenda Visual Completa -->
-        <div id="visual-legend-bar" class="hidden bg-slate-900 text-slate-100 rounded-2xl p-4 border border-slate-700 shadow-xs space-y-2.5">
+        <div id="visual-legend-bar" class="hidden bg-slate-900 text-slate-100 rounded-2xl p-4 border border-slate-700 shadow-xs space-y-2.5 svg-backdrop">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs font-extrabold uppercase tracking-wider text-blue-400">&#128269; Legenda do Plano de Corte & Placa-Mãe</span>
             <span class="text-[11px] text-slate-400">Peças compactadas num canto para deixar o maior retalho aproveitável possível</span>
@@ -1724,7 +1741,7 @@
     <!-- SEPARADOR 6: ENCOMENDA DE MATÉRIA-PRIMA                            -->
     <!-- ================================================================= -->
     <div id="tab-encomenda-mp" class="tab-panel hidden space-y-6">
-      <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6 space-y-5">
+      <div class="mp-print-card bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6 space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
@@ -1735,7 +1752,10 @@
               Seleciona um material do catálogo gravado (a <strong>Referência</strong> preenche-se automaticamente), indica a <strong>Quantidade</strong> e a <strong>Encomenda</strong>.
             </p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="no-print flex flex-wrap items-center gap-2">
+            <button type="button" onclick="imprimirEncomendaMP()" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-extrabold cursor-pointer">
+              &#128424; Imprimir Encomenda
+            </button>
             <button type="button" onclick="copiarListaEncomendaMP()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-blue-400 text-xs font-extrabold cursor-pointer">
               &#128203; Copiar Lista
             </button>
@@ -1746,7 +1766,7 @@
         </div>
 
         <!-- Formulário de Encomenda de Matéria-Prima -->
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end bg-slate-50 p-4 rounded-2xl border border-slate-200" onkeydown="if(event.key==='Enter'){event.preventDefault(); adicionarEncomendaMP();}">
+        <div class="no-print grid grid-cols-1 sm:grid-cols-12 gap-3 items-end bg-slate-50 p-4 rounded-2xl border border-slate-200" onkeydown="if(event.key==='Enter'){event.preventDefault(); adicionarEncomendaMP();}">
           <div class="sm:col-span-4">
             <label for="emp-material-select" class="block text-xs font-bold text-slate-700 mb-1">Material (Catálogo) *</label>
             <select
@@ -1792,7 +1812,7 @@
 
           <div class="sm:col-span-12 flex flex-wrap items-center justify-between gap-2 pt-1">
             <p id="emp-catalogo-helper" class="text-[11px] text-slate-500">
-              Dica: se a referência não estiver guardada no material, preenche-a aqui e clica em <strong>Atualizar Ref. no Catálogo</strong> para ficar gravada para a próxima vez.
+              Dica: se a referência não estiver guardada no material, preenche-a aqui e clica em <strong>Gravar Ref. no Catálogo</strong> para ficar gravada para a próxima vez.
             </p>
             <div class="flex items-center gap-2">
               <button
@@ -1823,7 +1843,7 @@
                 <th class="py-2.5 px-3 text-right">Quantidade</th>
                 <th class="py-2.5 px-3">Encomenda</th>
                 <th class="py-2.5 px-3">Data</th>
-                <th class="py-2.5 px-3 text-right">Ações</th>
+                <th class="no-print py-2.5 px-3 text-right">Ações</th>
               </tr>
             </thead>
             <tbody id="emp-tbody" class="divide-y divide-slate-200">
@@ -3441,10 +3461,10 @@
                 min="1"
                 max="999"
                 onchange="alterarQuantidadePeca(${p.id}, this.value)"
-                class="w-16 text-center font-mono font-extrabold bg-white border border-slate-300 rounded-lg py-1 px-1.5"
+                class="print-qty-input w-16 text-center font-mono font-extrabold bg-white border border-slate-300 rounded-lg py-1 px-1.5"
               >
             </td>
-            <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+            <td class="no-print py-2.5 px-3 text-right whitespace-nowrap space-x-1">
               <button type="button" onclick="duplicarPeca(${p.id})" title="Duplicar linha" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">&#10697;</button>
               <button type="button" onclick="removerPeca(${p.id})" title="Remover peça" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold cursor-pointer">&#10005;</button>
             </td>
@@ -5988,6 +6008,15 @@
       }
     }
 
+    function imprimirEncomendaMP() {
+      const lista = Array.isArray(armazemDados.encomendasMP) ? armazemDados.encomendasMP : [];
+      if (lista.length === 0) {
+        mostrarToast("Não existem linhas de encomenda de matéria-prima para imprimir.");
+        return;
+      }
+      window.print();
+    }
+
     function renderizarListaEncomendaMP() {
       const tbody = document.getElementById("emp-tbody");
       const navBadge = document.getElementById("encomenda-mp-nav-badge");
@@ -6021,7 +6050,7 @@
           <td class="py-2.5 px-3 text-right font-mono font-black text-slate-900">${escapeHtml(String(i.quantidade))}</td>
           <td class="py-2.5 px-3 font-mono font-bold text-blue-800">${escapeHtml(i.encomenda)}</td>
           <td class="py-2.5 px-3 text-xs text-slate-500">${escapeHtml(i.data || "")}</td>
-          <td class="py-2.5 px-3 text-right">
+          <td class="no-print py-2.5 px-3 text-right">
             <button type="button" onclick="removerEncomendaMP('${escapeHtml(i.id)}')" title="Remover linha" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs cursor-pointer">&#10005;</button>
           </td>
         </tr>
@@ -6068,3 +6097,4 @@
   </script>
 </body>
 </html>
+
