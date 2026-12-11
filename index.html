@@ -1890,7 +1890,7 @@
                 step="any"
                 placeholder="0"
                 oninput="sugerirOrlaManualForm()"
-                class="w-full font-mono font-black bg-emerald-50/80 border border-emerald-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-emerald-950 focus:outline-none focus:border-emerald-600"
+                class="w-full font-mono font-black bg-emerald-50/80 border border-emerald-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-emerald-950 focus:outline-none focus:border-rose-600"
               >
             </div>
 
@@ -4919,8 +4919,8 @@
         if (r.matId === matId && (Number(r.qtdAChegar) || 0) > 0) {
           lista.push({
             reservaId: r.id,
-            orderNum: r.orderNum,
-            destino: r.destino,
+            orderNum: r.orderNum || "S/ENC",
+            destino: r.destino || "Lucas",
             qtdAChegar: Number(r.qtdAChegar) || 0,
             dataPrevistaChegada: r.dataPrevistaChegada || "",
             dataReserva: r.dataReserva || "",
@@ -4933,6 +4933,14 @@
 
     function obterReservasDetalhadasPorMaterial(matId) {
       return armazemDados.reservas.filter(r => r.matId === matId);
+    }
+
+    function obterEncomendasMPPorMaterialArmazem(matArmId, matNome) {
+      const lista = Array.isArray(armazemDados.encomendasMP) ? armazemDados.encomendasMP : [];
+      return lista.filter(emp =>
+        (matArmId && emp.matArmId === matArmId) ||
+        (matNome && String(emp.material || "").trim().toLowerCase() === String(matNome).trim().toLowerCase())
+      );
     }
 
     function sincronizarCampoChegarComPedidos(matId) {
@@ -4964,6 +4972,7 @@
       const dispVirtual = Math.round((virtualTotal - reservado) * 100) / 100;
       const reservasMat = obterReservasDetalhadasPorMaterial(mat.id);
       const pedidosChegar = obterPedidosAChegarPorMaterial(mat.id);
+      const linhasMP = obterEncomendasMPPorMaterialArmazem(mat.id, mat.nome);
 
       titleEl.textContent = `${mat.nome} (${mat.unidade || "placas"})`;
       if (modoFoco === "chegar") {
@@ -4991,12 +5000,12 @@
             </div>
           `;
         } else {
-          htmlCorpo += `<p class="font-extrabold text-slate-800">Pedidos Encomendados (A Chegar):</p>`;
+          htmlCorpo += `<p class="font-extrabold text-slate-800">Encomendas Associadas a Chegar (${pedidosChegar.length}):</p>`;
           htmlCorpo += pedidosChegar.map(p => `
             <div class="p-3 rounded-xl bg-blue-50/80 border border-blue-200 flex items-center justify-between gap-3">
               <div>
-                <div class="flex items-center gap-2">
-                  <span class="font-mono font-black text-sm text-blue-950">Enc. ${escapeHtml(p.orderNum)}</span>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2.5 py-0.5 rounded-md bg-blue-900 text-white font-mono font-black text-xs">Enc. ${escapeHtml(p.orderNum)}</span>
                   <span class="px-2 py-0.5 rounded bg-white border border-blue-200 text-[10px] font-bold text-slate-700">${escapeHtml(p.destino)}</span>
                 </div>
                 <p class="text-[11px] text-slate-600 mt-1">
@@ -5024,26 +5033,46 @@
           htmlCorpo += `<p class="font-extrabold text-slate-800">Encomendas com Material Reservado (${reservasMat.length}):</p>`;
           htmlCorpo += reservasMat.map(r => {
             const qtdAChegarLinha = Number(r.qtdAChegar) || 0;
+            const encLabel = escapeHtml(r.orderNum || "S/ENC");
             return `
               <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-3">
                 <div>
-                  <div class="flex items-center gap-2">
-                    <span class="font-mono font-black text-sm text-slate-900">Enc. ${escapeHtml(r.orderNum)}</span>
-                    <span class="px-2 py-0.5 rounded bg-white border border-slate-300 text-[10px] font-extrabold text-slate-700">${escapeHtml(r.destino)}</span>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2.5 py-0.5 rounded-md bg-slate-900 text-amber-300 font-mono font-black text-xs">Enc. ${encLabel}</span>
+                    <span class="px-2 py-0.5 rounded bg-white border border-slate-300 text-[10px] font-extrabold text-slate-700">${escapeHtml(r.destino || "Lucas")}</span>
                   </div>
                   <p class="text-[11px] text-slate-600 mt-1">
                     ${r.dataReserva ? `&#128197; Data: <strong>${escapeHtml(formatarDataInputParaPT(r.dataReserva))}</strong>` : `Data não registada`}
-                    ${qtdAChegarLinha > 0 ? `<span class="block text-blue-800 font-bold mt-0.5">&#128666; A chegar: ${qtdAChegarLinha} ${escapeHtml(r.unidade || mat.unidade)}${r.dataPrevistaChegada ? ` (prev. ${escapeHtml(formatarDataInputParaPT(r.dataPrevistaChegada))})` : ""}</span>` : ""}
+                    ${qtdAChegarLinha > 0 ? `<span class="block text-blue-800 font-bold mt-0.5">&#128666; A chegar na Enc. ${encLabel}: ${qtdAChegarLinha} ${escapeHtml(r.unidade || mat.unidade)}${r.dataPrevistaChegada ? ` (prev. ${escapeHtml(formatarDataInputParaPT(r.dataPrevistaChegada))})` : ""}</span>` : ""}
                   </p>
                 </div>
                 <div class="text-right shrink-0">
                   <span class="block font-mono font-black text-base text-amber-950">${r.qtdReservada} ${escapeHtml(r.unidade || mat.unidade)}</span>
-                  <span class="block text-[10px] text-slate-500">Necessário p/ corte</span>
+                  <span class="block text-[10px] text-slate-500">Reservado p/ corte</span>
                 </div>
               </div>
             `;
           }).join("");
         }
+      }
+
+      if (linhasMP.length > 0) {
+        const encsMP = Array.from(new Set(linhasMP.map(l => l.encomenda || "S/ENC")));
+        htmlCorpo += `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <p class="text-[11px] font-extrabold text-slate-800">Registos em Encomenda de MP:</p>
+            <div class="flex flex-wrap gap-1.5">
+              ${linhasMP.map(l => `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-[11px]">
+                  <strong class="font-mono text-blue-900">Enc. ${escapeHtml(l.encomenda || "S/ENC")}</strong>
+                  ${l.referencia && l.referencia !== "-" ? `<span class="font-mono text-amber-900">[${escapeHtml(l.referencia)}]</span>` : ""}
+                  <span class="text-slate-600">Nec: <strong>${l.qtdNecessaria ?? l.quantidade ?? 0}</strong> &bull; Enc: <strong>${l.qtdAEncomendar ?? 0}</strong></span>
+                </span>
+              `).join("")}
+            </div>
+            <p class="text-[10px] text-slate-500">Encomendas ligadas: <strong>${escapeHtml(encsMP.join(", "))}</strong></p>
+          </div>
+        `;
       }
 
       bodyEl.innerHTML = htmlCorpo;
@@ -5171,11 +5200,19 @@
       const dispVirtual = Math.round((stockVirtual - reservado) * 100) / 100;
       const alerta = obterEstadoAlertaStock(mat, dispVirtual, dispFisicoImediato);
       const pedidosAChegar = obterPedidosAChegarPorMaterial(mat.id);
+      const reservasMat = obterReservasDetalhadasPorMaterial(mat.id);
 
       const livreColor = dispVirtual < 0 ? "text-rose-700" : (alerta.nivel === "critico" ? "text-rose-700" : (alerta.nivel === "aviso" ? "text-amber-700" : "text-emerald-700"));
 
+      const encsReservadas = Array.from(new Set(reservasMat.filter(r => (Number(r.qtdReservada) || 0) > 0).map(r => r.orderNum || "S/ENC")));
+      const resumoReservadoTags = encsReservadas.length > 0
+        ? `<div class="flex flex-wrap gap-1 mt-1">
+            ${encsReservadas.map(enc => `<button type="button" onclick="abrirDetalheMaterialArmazem('${mat.id}', 'reservado')" class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-950 font-mono text-[10px] font-extrabold cursor-pointer">Res. Enc. ${escapeHtml(enc)}</button>`).join("")}
+          </div>`
+        : "";
+
       const resumoChegarTags = pedidosAChegar.length > 0
-        ? `<div class="flex flex-wrap gap-1 mt-1.5">
+        ? `<div class="flex flex-wrap gap-1 mt-1">
             ${pedidosAChegar.map(p => `<button type="button" onclick="abrirDetalheMaterialArmazem('${mat.id}', 'chegar')" class="px-2 py-0.5 rounded bg-blue-100 hover:bg-blue-200 text-blue-950 font-mono text-[10px] font-extrabold cursor-pointer">Enc. ${escapeHtml(p.orderNum)}: +${p.qtdAChegar}${p.dataPrevistaChegada ? ` (${escapeHtml(formatarDataInputParaPT(p.dataPrevistaChegada).slice(0, 5))})` : ""}</button>`).join("")}
           </div>`
         : "";
@@ -5198,7 +5235,7 @@
               <span class="block text-[9px] font-bold uppercase text-slate-400">Físico</span>
               <span class="font-mono text-sm font-black text-slate-900">${fisico}</span>
             </div>
-            <button type="button" onclick="abrirDetalheMaterialArmazem('${mat.id}', 'chegar')" title="Clica para ver os pedidos a chegar" class="border-l border-slate-200 hover:bg-blue-50 rounded transition cursor-pointer">
+            <button type="button" onclick="abrirDetalheMaterialArmazem('${mat.id}', 'chegar')" title="Clica para ver os pedidos a chegar e nº de encomenda" class="border-l border-slate-200 hover:bg-blue-50 rounded transition cursor-pointer">
               <span class="block text-[9px] font-bold uppercase text-blue-800 underline decoration-dotted">A Chegar</span>
               <span class="font-mono text-sm font-black text-blue-800">+${chegandoSoma}</span>
             </button>
@@ -5212,6 +5249,7 @@
             </div>
           </div>
 
+          ${resumoReservadoTags}
           ${resumoChegarTags}
 
           <div class="grid grid-cols-3 gap-2 pt-1 text-xs">
@@ -5282,8 +5320,8 @@
         <div class="bg-white rounded-xl border border-blue-200 p-3 shadow-2xs flex items-center justify-between gap-2">
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="font-mono font-black text-blue-950">Enc. ${escapeHtml(r.orderNum)}</span>
-              <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">${escapeHtml(r.destino)}</span>
+              <span class="font-mono font-black text-blue-950">Enc. ${escapeHtml(r.orderNum || "S/ENC")}</span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">${escapeHtml(r.destino || "Lucas")}</span>
             </div>
             <p class="font-extrabold text-slate-900 truncate mt-0.5">${escapeHtml(r.matNome)}</p>
             <p class="text-[11px] text-slate-600 mt-0.5">
@@ -5292,7 +5330,7 @@
           </div>
           <div class="text-right shrink-0 space-y-1">
             <span class="block font-mono font-black text-sm text-blue-800">+${r.qtdAChegar} ${escapeHtml(r.unidade || "placas")}</span>
-            <button type="button" onclick="abrirModalReceberMaterial('${escapeHtml(r.matId)}', '${escapeHtml(r.orderNum)}', ${r.qtdAChegar})" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-extrabold cursor-pointer">
+            <button type="button" onclick="abrirModalReceberMaterial('${escapeHtml(r.matId)}', '${escapeHtml(r.orderNum || "")}', ${r.qtdAChegar})" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-extrabold cursor-pointer">
               &#10003; Dar Entrada
             </button>
           </div>
