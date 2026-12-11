@@ -739,6 +739,24 @@
           </div>
         </div>
 
+        <!-- Campo Rápido para Colar Texto do Género "1400 x 800 x 19" -->
+        <div class="no-print bg-indigo-50/80 border border-indigo-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <label for="quick-dim-paste" class="text-xs font-extrabold text-indigo-950 whitespace-nowrap">
+            &#9998; Colar 3 medidas (C &times; L &times; Esp.):
+          </label>
+          <input
+            type="text"
+            id="quick-dim-paste"
+            oninput="aplicarTextoMedidasRapido()"
+            onkeydown="if(event.key==='Enter'){event.preventDefault(); aplicarTextoMedidasRapido(); if(document.getElementById('piece-l').value && document.getElementById('piece-w').value){ adicionarPeca(); document.getElementById('quick-dim-paste').value=''; document.getElementById('quick-dim-paste').focus(); }}"
+            placeholder="Ex: 1400 x 800 x 19"
+            class="flex-1 font-mono font-bold bg-white border border-indigo-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-indigo-600"
+          >
+          <span class="text-[11px] text-indigo-900/80">
+            Preenche automaticamente <strong>Comp.</strong>, <strong>Larg.</strong> e <strong>Esp.</strong> (Enter adiciona).
+          </span>
+        </div>
+
         <div class="no-print grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-3 items-end" onkeydown="if(event.key==='Enter'){event.preventDefault(); adicionarPeca();}">
           <div class="lg:col-span-2">
             <label class="block text-xs font-bold text-slate-700 mb-1">Comp. Final (mm)</label>
@@ -2985,6 +3003,33 @@
       atualizarPreviewPeca();
     }
 
+    function aplicarTextoMedidasRapido() {
+      const inp = document.getElementById("quick-dim-paste");
+      if (!inp) return;
+      const raw = (inp.value || "").trim();
+      if (!raw) return;
+
+      const matches = raw.match(/\d+(?:[.,]\d+)?/g);
+      if (!matches || matches.length < 2) return;
+
+      const c = parseFloat(matches[0].replace(",", "."));
+      const l = parseFloat(matches[1].replace(",", "."));
+      const esp = matches.length >= 3 ? parseFloat(matches[2].replace(",", ".")) : NaN;
+
+      const lEl = document.getElementById("piece-l");
+      const wEl = document.getElementById("piece-w");
+      const tEl = document.getElementById("piece-thick");
+
+      if (lEl && !isNaN(c) && c > 0) lEl.value = c;
+      if (wEl && !isNaN(l) && l > 0) wEl.value = l;
+      if (tEl && !isNaN(esp) && esp > 0) {
+        tEl.value = esp;
+        tEl.dataset.manual = "true";
+      }
+
+      atualizarPreviewPeca();
+    }
+
     function calcularAlturaOrla(espessuraPeca) {
       const t = parseFloat(espessuraPeca);
       if (!t || t <= 0) return 23;
@@ -3599,6 +3644,8 @@
       lEl.value = "";
       wEl.value = "";
       qtyEl.value = "1";
+      const quickInp = document.getElementById("quick-dim-paste");
+      if (quickInp) quickInp.value = "";
       if (thickEl) {
         thickEl.value = obterEspessuraPlacaMae();
         delete thickEl.dataset.manual;
