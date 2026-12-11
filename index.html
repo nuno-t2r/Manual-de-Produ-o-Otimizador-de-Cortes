@@ -22,6 +22,49 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+    .custom-h-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: #64748b #1e293b;
+    }
+    .custom-h-scroll::-webkit-scrollbar {
+      height: 7px;
+    }
+    .custom-h-scroll::-webkit-scrollbar-track {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+    .custom-h-scroll::-webkit-scrollbar-thumb {
+      background: #64748b;
+      border-radius: 9999px;
+    }
+    .custom-h-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .catalog-h-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: #94a3b8 #e2e8f0;
+    }
+    .catalog-h-scroll::-webkit-scrollbar {
+      height: 7px;
+    }
+    .catalog-h-scroll::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 9999px;
+    }
+    .catalog-h-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    .catalog-h-scroll::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+    .drag-scroll-active {
+      cursor: grab;
+      user-select: none;
+    }
+    .drag-scroll-active.is-dragging {
+      cursor: grabbing;
+    }
     @media print {
       body {
         background-color: #ffffff !important;
@@ -414,12 +457,12 @@
       </div>
 
       <!-- Separadores Principais -->
-      <div class="flex items-center gap-2 mt-3 pt-3 border-t border-slate-800 overflow-x-auto no-scrollbar">
+      <div id="main-tabs-bar" class="flex items-center md:flex-wrap gap-2 mt-3 pt-3 pb-1 border-t border-slate-800 overflow-x-auto custom-h-scroll drag-scroll-active">
         <button
           type="button"
           onclick="mudarSeparador('tab-otimizador')"
           id="btn-tab-otimizador"
-          class="tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-blue-600 text-white shadow-sm transition whitespace-nowrap cursor-pointer"
+          class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-blue-600 text-white shadow-sm transition whitespace-nowrap cursor-pointer"
         >
           &#128208; Otimizador de Cortes
         </button>
@@ -427,15 +470,15 @@
           type="button"
           onclick="mudarSeparador('tab-producao')"
           id="btn-tab-producao"
-          class="tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap cursor-pointer"
+          class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap cursor-pointer"
         >
-          &#128203; Manual de Procedimentos Completo
+          &#128203; Manual de Procedimentos
         </button>
         <button
           type="button"
           onclick="mudarSeparador('tab-maquina')"
           id="btn-tab-maquina"
-          class="tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap cursor-pointer"
+          class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap cursor-pointer"
         >
           &#9881; Processo de Corte na Máquina
         </button>
@@ -443,7 +486,7 @@
           type="button"
           onclick="mudarSeparador('tab-todo')"
           id="btn-tab-todo"
-          class="tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap cursor-pointer flex items-center gap-1.5"
+          class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap cursor-pointer flex items-center gap-1.5"
         >
           <span>&#9989; To-Do List</span>
           <span id="todo-nav-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-slate-950">0</span>
@@ -452,7 +495,7 @@
           type="button"
           onclick="mudarSeparador('tab-armazem')"
           id="btn-tab-armazem"
-          class="tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap cursor-pointer flex items-center gap-1.5"
+          class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap cursor-pointer flex items-center gap-1.5"
         >
           <span>&#127981; Armazém e Matérias Primas</span>
           <span id="armazem-nav-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white">0</span>
@@ -461,7 +504,7 @@
           type="button"
           onclick="mudarSeparador('tab-encomenda-mp')"
           id="btn-tab-encomenda-mp"
-          class="tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap cursor-pointer flex items-center gap-1.5"
+          class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap cursor-pointer flex items-center gap-1.5"
         >
           <span>&#128230; Encomenda de MP</span>
           <span id="encomenda-mp-nav-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-500 text-white">0</span>
@@ -629,9 +672,9 @@
           <!-- Galeria Rápida de Materiais Guardados no Catálogo -->
           <div id="catalogo-galeria-wrapper" class="pt-2 border-t border-slate-100">
             <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Catálogo Rápido (<span id="catalogo-total-count">0</span> guardadas - clica para selecionar):</span>
+              <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Catálogo Rápido (<span id="catalogo-total-count">0</span> guardadas - roda do rato ou arrasta p/ deslocar):</span>
             </div>
-            <div id="catalogo-galeria-grid" class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"></div>
+            <div id="catalogo-galeria-grid" class="flex items-center gap-2 overflow-x-auto pb-2 catalog-h-scroll drag-scroll-active"></div>
           </div>
         </div>
 
@@ -2374,9 +2417,9 @@
 
       document.querySelectorAll(".tab-btn").forEach(btn => {
         if (btn.id === "btn-" + tabId) {
-          btn.className = "tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-blue-600 text-white shadow-sm transition whitespace-nowrap cursor-pointer";
+          btn.className = "tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-blue-600 text-white shadow-sm transition whitespace-nowrap cursor-pointer";
         } else {
-          btn.className = "tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap cursor-pointer";
+          btn.className = "tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap cursor-pointer";
         }
       });
 
@@ -2384,6 +2427,64 @@
         popularSelectEncomendaMP();
         renderizarListaEncomendaMP();
       }
+    }
+
+    function ativarScrollHorizontalPC(el) {
+      if (!el || el.dataset.hScrollBound === "true") return;
+      el.dataset.hScrollBound = "true";
+
+      el.addEventListener("wheel", (e) => {
+        if (el.scrollWidth <= el.clientWidth) return;
+        const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+        if (delta !== 0) {
+          e.preventDefault();
+          el.scrollLeft += delta;
+        }
+      }, { passive: false });
+
+      let isDown = false;
+      let startX = 0;
+      let scrollStart = 0;
+      let arrastou = false;
+
+      el.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        isDown = true;
+        arrastou = false;
+        el.classList.add("is-dragging");
+        startX = e.pageX - el.offsetLeft;
+        scrollStart = el.scrollLeft;
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (!isDown) return;
+        isDown = false;
+        el.classList.remove("is-dragging");
+        if (arrastou) {
+          setTimeout(() => { arrastou = false; }, 60);
+        }
+      });
+
+      el.addEventListener("mousemove", (e) => {
+        if (!isDown) return;
+        const x = e.pageX - el.offsetLeft;
+        const walk = (x - startX) * 1.4;
+        if (Math.abs(walk) > 4) {
+          arrastou = true;
+        }
+        if (arrastou) {
+          e.preventDefault();
+          el.scrollLeft = scrollStart - walk;
+        }
+      });
+
+      el.addEventListener("click", (e) => {
+        if (arrastou) {
+          e.preventDefault();
+          e.stopPropagation();
+          arrastou = false;
+        }
+      }, true);
     }
 
     function filtrarManual() {
@@ -2989,6 +3090,7 @@
 
       const gal = document.getElementById("catalogo-galeria-grid");
       if (gal) {
+        ativarScrollHorizontalPC(gal);
         if (catalogoRefs.length === 0) {
           gal.innerHTML = `<span class="text-xs text-slate-400 italic py-1">Nenhum material guardado ainda. Preenche acima e clica em "Guardar Ref. no Catálogo".</span>`;
           return;
@@ -4563,6 +4665,31 @@
         if (!isNaN(n) && n > 0) soma += n;
       });
       return Math.round(soma * 100) / 100;
+    }
+
+    function deduzirDeExpressaoChegar(exprAtual, qtdRecebida) {
+      const totalAtual = somarExpressaoChegar(exprAtual);
+      if (qtdRecebida >= totalAtual) return 0;
+      const str = String(exprAtual || "").trim();
+      if (str.includes("+")) {
+        const partes = str.split("+").map(p => parseFloat(p.replace(",", ".").trim())).filter(n => !isNaN(n) && n > 0);
+        let faltaDeduzir = qtdRecebida;
+        const restantes = [];
+        for (const p of partes) {
+          if (faltaDeduzir <= 0) {
+            restantes.push(p);
+          } else if (p <= faltaDeduzir + 0.001) {
+            faltaDeduzir -= p;
+          } else {
+            restantes.push(Math.round((p - faltaDeduzir) * 100) / 100);
+            faltaDeduzir = 0;
+          }
+        }
+        if (restantes.length === 0) return 0;
+        if (restantes.length === 1) return restantes[0];
+        return restantes.join("+");
+      }
+      return Math.max(0, Math.round((totalAtual - qtdRecebida) * 100) / 100);
     }
 
     function carregarArmazem() {
@@ -6268,6 +6395,8 @@
     }
 
     window.addEventListener("DOMContentLoaded", () => {
+      ativarScrollHorizontalPC(document.getElementById("main-tabs-bar"));
+      ativarScrollHorizontalPC(document.getElementById("catalogo-galeria-grid"));
       carregarCatalogo();
       carregarTodos();
       carregarRotinas();
