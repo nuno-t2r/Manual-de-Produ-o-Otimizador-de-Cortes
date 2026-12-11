@@ -1724,7 +1724,7 @@
               Encomenda de Matéria-Prima
             </h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              Ao otimizar um material, ele entra aqui com a <strong>Qtd. Necessária</strong> (placas/orlas), <strong>Referência</strong> e <strong>Encomenda</strong>. Preenche o <strong>Stock</strong> existente e a <strong>Qtd. a Encomendar</strong>: no Armazém, <strong>Reservado</strong> = Necessária, <strong>Físico</strong> = Stock e <strong>A Chegar</strong> = Qtd. a Encomendar (<strong>Stock Virtual = Stock &minus; Necessária</strong>).
+              Ao otimizar um material, ele entra aqui com a <strong>Qtd. Necessária</strong> (placas/orlas), <strong>Referência</strong> e <strong>Encomenda</strong>. Podes também encomendar <strong>orlas manualmente</strong> no bloco dedicado abaixo. No Armazém, <strong>Reservado</strong> = Necessária, <strong>Físico</strong> = Stock e <strong>A Chegar</strong> = Qtd. a Encomendar (<strong>Stock Virtual = Stock &minus; Necessária</strong>).
             </p>
           </div>
           <div class="no-print flex flex-wrap items-center gap-2">
@@ -1831,6 +1831,103 @@
                 + Registar Encomenda MP
               </button>
             </div>
+          </div>
+        </div>
+
+        <!-- Campo Dedicado: Encomendar Orlas Manualmente -->
+        <div class="no-print bg-rose-50/70 p-4 rounded-2xl border border-rose-200 space-y-3" onkeydown="if(event.key==='Enter'){event.preventDefault(); adicionarOrlaManualMP();}">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rose-200/80 pb-2">
+            <h3 class="text-xs sm:text-sm font-extrabold text-rose-950 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span>
+              Encomendar Orlas Manualmente (metros)
+            </h3>
+            <span class="text-[11px] text-rose-900/80 font-medium">Regra: inferior a 100 m &rarr; mínimo 100 m (podes editar manualmente).</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-12 gap-3 items-end">
+            <div class="col-span-2 sm:col-span-3">
+              <label for="orla-man-nome" class="block text-xs font-bold text-slate-700 mb-1">Orla / Material *</label>
+              <input
+                type="text"
+                id="orla-man-nome"
+                list="emp-orlas-datalist"
+                oninput="aoEscreverOrlaManual()"
+                placeholder="Ex: Orla Branco Polar 23*2 mm"
+                class="w-full bg-white border border-rose-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:border-rose-600"
+              >
+              <datalist id="emp-orlas-datalist"></datalist>
+            </div>
+
+            <div class="col-span-2 sm:col-span-2">
+              <label for="orla-man-ref" class="block text-xs font-bold text-amber-900 mb-1">Referência *</label>
+              <input
+                type="text"
+                id="orla-man-ref"
+                placeholder="Ex: ORLA232"
+                class="w-full font-mono font-extrabold uppercase bg-amber-50/80 border border-amber-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-amber-600"
+              >
+            </div>
+
+            <div class="sm:col-span-1">
+              <label for="orla-man-nec" class="block text-xs font-bold text-slate-700 mb-1" title="Metros necessários">Necess. (m)</label>
+              <input
+                type="number"
+                id="orla-man-nec"
+                min="0"
+                step="any"
+                placeholder="0"
+                oninput="sugerirOrlaManualForm()"
+                class="w-full font-mono font-black bg-white border border-slate-300 rounded-xl px-2 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-rose-600"
+              >
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="orla-man-stock" class="block text-xs font-bold text-emerald-900 mb-1">Stock Exist. (m)</label>
+              <input
+                type="number"
+                id="orla-man-stock"
+                min="0"
+                step="any"
+                placeholder="0"
+                oninput="sugerirOrlaManualForm()"
+                class="w-full font-mono font-black bg-emerald-50/80 border border-emerald-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-emerald-950 focus:outline-none focus:border-emerald-600"
+              >
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="orla-man-qtd" class="block text-xs font-bold text-rose-950 mb-1">Qtd. Encomendar (m) *</label>
+              <input
+                type="number"
+                id="orla-man-qtd"
+                min="0"
+                step="any"
+                placeholder="Ex: 100"
+                class="w-full font-mono font-black bg-white border-2 border-rose-400 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-rose-950 focus:outline-none focus:border-rose-600"
+              >
+            </div>
+
+            <div class="col-span-2 sm:col-span-2">
+              <label for="orla-man-enc" class="block text-xs font-bold text-slate-700 mb-1">Encomenda *</label>
+              <input
+                type="text"
+                id="orla-man-enc"
+                placeholder="Ex: 100704"
+                class="w-full font-mono font-extrabold uppercase bg-white border border-slate-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-rose-600"
+              >
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span id="orla-man-helper" class="text-[11px] text-rose-900/80">
+              Escreve ou escolhe uma orla (ex: <code class="font-mono font-bold">23*2</code>, <code class="font-mono font-bold">30*2</code>) e regista para enviar para a encomenda e para o Armazém.
+            </span>
+            <button
+              type="button"
+              onclick="adicionarOrlaManualMP()"
+              class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer"
+            >
+              + Encomendar Orla
+            </button>
           </div>
         </div>
 
@@ -2425,6 +2522,7 @@
 
       if (tabId === "tab-encomenda-mp") {
         popularSelectEncomendaMP();
+        atualizarDatalistOrlasMP();
         renderizarListaEncomendaMP();
       }
     }
@@ -2953,6 +3051,7 @@
           window._catalogoAtual = catalogoRefs;
           atualizarDatalistCatalogo();
           popularSelectEncomendaMP();
+          atualizarDatalistOrlasMP();
           return;
         }
       } catch (e) {}
@@ -2960,6 +3059,7 @@
       window._catalogoAtual = catalogoRefs;
       atualizarDatalistCatalogo();
       popularSelectEncomendaMP();
+      atualizarDatalistOrlasMP();
     }
 
     function guardarLocalStorageCatalogoSeguro() {
@@ -2974,6 +3074,7 @@
       }
       atualizarDatalistCatalogo();
       popularSelectEncomendaMP();
+      atualizarDatalistOrlasMP();
     }
 
     window.aplicarCatalogoDaNuvem = function(lista) {
@@ -6021,6 +6122,156 @@
       const nec = parseFloat(necEl.value) || 0;
       const stk = parseFloat(stkEl.value) || 0;
       encEl.value = Math.max(0, Math.round((nec - stk) * 100) / 100);
+    }
+
+    function atualizarDatalistOrlasMP() {
+      const dl = document.getElementById("emp-orlas-datalist");
+      if (!dl) return;
+      const sugestoes = new Map();
+
+      catalogoRefs.forEach(r => {
+        if (r.code.toUpperCase().includes("ORLA") || r.desc.toUpperCase().includes("ORLA")) {
+          const nome = r.desc && r.desc.toUpperCase().includes("ORLA") ? r.desc : `Orla ${r.code}`;
+          sugestoes.set(nome.toLowerCase(), { nome, ref: r.refSage || "" });
+        }
+      });
+
+      armazemDados.materiais.forEach(m => {
+        if ((m.unidade || "").toLowerCase() === "mts" || m.nome.toLowerCase().includes("orla")) {
+          if (!sugestoes.has(m.nome.trim().toLowerCase())) {
+            sugestoes.set(m.nome.trim().toLowerCase(), { nome: m.nome.trim(), ref: "" });
+          }
+        }
+      });
+
+      if (sugestoes.size === 0) {
+        ["Orla Branco Polar 23*2 mm", "Orla 23*1 mm", "Orla 23*0.4 mm", "Orla 30*2 mm"].forEach(n => {
+          sugestoes.set(n.toLowerCase(), { nome: n, ref: "" });
+        });
+      }
+
+      dl.innerHTML = Array.from(sugestoes.values()).map(s =>
+        `<option value="${escapeHtml(s.nome)}">${s.ref ? `Ref: ${escapeHtml(s.ref)}` : "Orla (metros)"}</option>`
+      ).join("");
+    }
+
+    function sugerirOrlaManualForm() {
+      const necEl = document.getElementById("orla-man-nec");
+      const stkEl = document.getElementById("orla-man-stock");
+      const qtdEl = document.getElementById("orla-man-qtd");
+      if (!necEl || !stkEl || !qtdEl) return;
+
+      const nec = parseFloat(necEl.value) || 0;
+      const stk = parseFloat(stkEl.value) || 0;
+      const diff = Math.max(0, Math.round((nec - stk) * 100) / 100);
+      if (diff > 0 && diff < 100) {
+        qtdEl.value = 100;
+      } else {
+        qtdEl.value = diff;
+      }
+    }
+
+    function aoEscreverOrlaManual() {
+      const nomeEl = document.getElementById("orla-man-nome");
+      const refEl = document.getElementById("orla-man-ref");
+      const stkEl = document.getElementById("orla-man-stock");
+      const helperEl = document.getElementById("orla-man-helper");
+      if (!nomeEl) return;
+
+      const nomeVal = nomeEl.value.trim();
+      if (!nomeVal) return;
+
+      const catMatch = catalogoRefs.find(r =>
+        r.code.toUpperCase() === nomeVal.toUpperCase() ||
+        r.desc.toUpperCase() === nomeVal.toUpperCase() ||
+        `ORLA ${r.code}`.toUpperCase() === nomeVal.toUpperCase()
+      );
+      if (catMatch && refEl && !refEl.value.trim()) {
+        refEl.value = catMatch.refSage || "";
+      }
+
+      const matArm = encontrarMaterialArmazemPorEncomendaMP(nomeVal, "", nomeVal);
+      if (matArm && stkEl) {
+        stkEl.value = Number(matArm.fisico) || 0;
+        sugerirOrlaManualForm();
+      }
+      if (helperEl) {
+        helperEl.innerHTML = matArm
+          ? `Stock físico atual no Armazém: <strong>${Number(matArm.fisico) || 0} m</strong>. Regra: &lt;100 m &rarr; 100 m (podes editar).`
+          : `Escreve ou escolhe uma orla (ex: <code class="font-mono font-bold">23*2</code>, <code class="font-mono font-bold">30*2</code>) e regista para enviar para a encomenda e para o Armazém.`;
+      }
+    }
+
+    function adicionarOrlaManualMP() {
+      const nomeEl = document.getElementById("orla-man-nome");
+      const refEl = document.getElementById("orla-man-ref");
+      const necEl = document.getElementById("orla-man-nec");
+      const stkEl = document.getElementById("orla-man-stock");
+      const qtdEl = document.getElementById("orla-man-qtd");
+      const encEl = document.getElementById("orla-man-enc");
+
+      let nomeOrla = (nomeEl ? nomeEl.value : "").trim();
+      const referencia = (refEl ? refEl.value : "").trim().toUpperCase();
+      const qtdNecessaria = Math.max(0, parseFloat(necEl ? necEl.value : "") || 0);
+      const stockValor = Math.max(0, parseFloat(stkEl ? stkEl.value : "") || 0);
+      const qtdAEncomendar = Math.max(0, parseFloat(qtdEl ? qtdEl.value : "") || 0);
+      const encomenda = (encEl ? encEl.value : "").trim().toUpperCase();
+
+      if (!nomeOrla) {
+        mostrarToast("Indica o nome ou medida da orla.");
+        if (nomeEl) nomeEl.focus();
+        return;
+      }
+      if (!nomeOrla.toLowerCase().includes("orla")) {
+        nomeOrla = `Orla ${nomeOrla}`;
+      }
+      if (!referencia) {
+        mostrarToast("Indica a referência da orla.");
+        if (refEl) refEl.focus();
+        return;
+      }
+      if (qtdAEncomendar <= 0 && qtdNecessaria <= 0) {
+        mostrarToast("Indica a quantidade a encomendar (em metros) ou necessária.");
+        if (qtdEl) qtdEl.focus();
+        return;
+      }
+      if (!encomenda) {
+        mostrarToast("Indica o número da encomenda.");
+        if (encEl) encEl.focus();
+        return;
+      }
+
+      if (!Array.isArray(armazemDados.encomendasMP)) {
+        armazemDados.encomendasMP = [];
+      }
+
+      const novaLinha = {
+        id: "emp_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        code: nomeOrla.toUpperCase(),
+        material: nomeOrla,
+        referencia,
+        qtdNecessaria,
+        stock: stockValor,
+        qtdAEncomendar,
+        encomendarManual: true,
+        unidade: "mts",
+        encomenda,
+        data: formatarDataHoraAtual()
+      };
+
+      armazemDados.encomendasMP.unshift(novaLinha);
+      sincronizarLinhaEncomendaMPComArmazem(novaLinha);
+
+      if (nomeEl) nomeEl.value = "";
+      if (refEl) refEl.value = "";
+      if (necEl) necEl.value = "";
+      if (stkEl) stkEl.value = "";
+      if (qtdEl) qtdEl.value = "";
+      if (encEl) encEl.value = "";
+      if (nomeEl) nomeEl.focus();
+
+      salvarArmazem();
+      mostrarToast(`Orla (${nomeOrla}) adicionada à encomenda e sincronizada com o Armazém!`);
     }
 
     function popularSelectEncomendaMP() {
