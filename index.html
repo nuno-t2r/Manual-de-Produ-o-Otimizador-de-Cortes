@@ -1724,7 +1724,7 @@
               Encomenda de Matéria-Prima
             </h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              Ao otimizar um material, ele entra aqui com a <strong>Qtd. Necessária</strong> (placas/orlas), <strong>Referência</strong> e <strong>Encomenda</strong>. Podes também encomendar <strong>orlas manualmente</strong> no bloco dedicado abaixo. No Armazém, <strong>Reservado</strong> = Necessária, <strong>Físico</strong> = Stock e <strong>A Chegar</strong> = Qtd. a Encomendar (<strong>Stock Virtual = Stock &minus; Necessária</strong>).
+              Ao otimizar um material, ele entra aqui com a <strong>Qtd. Necessária</strong> (placas/orlas), <strong>Referência</strong> e <strong>Encomenda</strong>. Podes também encomendar <strong>orlas manualmente</strong> no bloco dedicado abaixo. No Armazém, <strong>Reservado</strong> = Necessária, <strong>Físico</strong> = Stock e <strong>A Chegar</strong> = Qtd. a Encomendar (<strong>Stock Virtual = Stock + A Encomendar &minus; Necessária</strong>).
             </p>
           </div>
           <div class="no-print flex flex-wrap items-center gap-2">
@@ -1890,7 +1890,7 @@
                 step="any"
                 placeholder="0"
                 oninput="sugerirOrlaManualForm()"
-                class="w-full font-mono font-black bg-emerald-50/80 border border-emerald-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-emerald-950 focus:outline-none focus:border-rose-600"
+                class="w-full font-mono font-black bg-emerald-50/80 border border-emerald-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-emerald-950 focus:outline-none focus:border-emerald-600"
               >
             </div>
 
@@ -6553,7 +6553,7 @@
         const nec = Number(i.qtdNecessaria ?? i.quantidade) || 0;
         const stk = Number(i.stock) || 0;
         const aEnc = Number(i.qtdAEncomendar) || 0;
-        const virt = Math.round((stk - nec) * 100) / 100;
+        const virt = Math.round((stk + aEnc - nec) * 100) / 100;
         return `Enc: ${i.encomenda} | Material: ${i.material} | Ref: ${i.referencia} | Necessária: ${nec} | Stock: ${stk} | A Encomendar: ${aEnc} | Stock Virtual: ${virt}`;
       }).join("\n");
 
@@ -6603,7 +6603,7 @@
         const nec = Number(i.qtdNecessaria ?? i.quantidade) || 0;
         const stk = Number(i.stock) || 0;
         const aEnc = Number(i.qtdAEncomendar) || 0;
-        const virtual = Math.round((stk - nec) * 100) / 100;
+        const virtual = Math.round((stk + aEnc - nec) * 100) / 100;
         const virtOk = virtual >= 0;
         const virtBadgeClass = virtOk
           ? "bg-indigo-50 text-indigo-900 border-indigo-200"
