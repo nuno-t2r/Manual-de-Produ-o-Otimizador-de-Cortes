@@ -1724,7 +1724,7 @@
               Encomenda de Matéria-Prima
             </h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              Ao otimizar um material, ele entra aqui com a <strong>Qtd. Necessária</strong> (placas/orlas), <strong>Referência</strong> e <strong>Encomenda</strong>. Preenche o <strong>Stock</strong> existente e a <strong>Qtd. a Encomendar</strong>: no Armazém, <strong>Reservado</strong> = Necessária, <strong>Físico</strong> = Stock e <strong>A Chegar</strong> = Qtd. a Encomendar (<strong>Stock Virtual = Stock + A Chegar</strong>).
+              Ao otimizar um material, ele entra aqui com a <strong>Qtd. Necessária</strong> (placas/orlas), <strong>Referência</strong> e <strong>Encomenda</strong>. Preenche o <strong>Stock</strong> existente e a <strong>Qtd. a Encomendar</strong>: no Armazém, <strong>Reservado</strong> = Necessária, <strong>Físico</strong> = Stock e <strong>A Chegar</strong> = Qtd. a Encomendar (<strong>Stock Virtual = Stock &minus; Necessária</strong>).
             </p>
           </div>
           <div class="no-print flex flex-wrap items-center gap-2">
@@ -6264,7 +6264,7 @@
         const nec = Number(i.qtdNecessaria ?? i.quantidade) || 0;
         const stk = Number(i.stock) || 0;
         const aEnc = Number(i.qtdAEncomendar) || 0;
-        const virt = Math.round((stk + aEnc) * 100) / 100;
+        const virt = Math.round((stk - nec) * 100) / 100;
         return `Enc: ${i.encomenda} | Material: ${i.material} | Ref: ${i.referencia} | Necessária: ${nec} | Stock: ${stk} | A Encomendar: ${aEnc} | Stock Virtual: ${virt}`;
       }).join("\n");
 
@@ -6314,8 +6314,8 @@
         const nec = Number(i.qtdNecessaria ?? i.quantidade) || 0;
         const stk = Number(i.stock) || 0;
         const aEnc = Number(i.qtdAEncomendar) || 0;
-        const virtual = Math.round((stk + aEnc) * 100) / 100;
-        const virtOk = virtual >= nec;
+        const virtual = Math.round((stk - nec) * 100) / 100;
+        const virtOk = virtual >= 0;
         const virtBadgeClass = virtOk
           ? "bg-indigo-50 text-indigo-900 border-indigo-200"
           : "bg-rose-50 text-rose-800 border-rose-300";
