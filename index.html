@@ -161,7 +161,7 @@
         <p><strong>2. Como guardar alterações no GitHub Pages:</strong><br>
         Depois de colares ou editares o código, clica em <strong>Commit changes...</strong> e aguarda cerca de 1 minuto até o GitHub Pages atualizar o site.</p>
         <p><strong>3. Sincronização na Nuvem Ativa (idunaproject):</strong><br>
-        A tua <strong>To-Do List</strong>, o <strong>Armazém e Matérias Primas</strong>, as <strong>Encomendas de MP</strong>, as <strong>Rotinas Periódicas</strong> e o <strong>Catálogo de Referências</strong> (incluindo fotos, referências Sage/Artigo e o mesmo código em vários materiais) estão ligados ao teu Firebase e sincronizam automaticamente entre PC, telemóvel e tablet.</p>
+        A tua <strong>To-Do List</strong>, as <strong>Notas Gerais</strong>, o <strong>Armazém e Matérias Primas</strong>, as <strong>Encomendas de MP</strong>, as <strong>Rotinas Periódicas</strong> e o <strong>Catálogo de Referências</strong> (incluindo fotos, referências Sage/Artigo e o mesmo código em vários materiais) estão ligados ao teu Firebase e sincronizam automaticamente entre PC, telemóvel e tablet.</p>
       </div>
       <div class="flex justify-end pt-2">
         <button type="button" onclick="toggleModal('github-modal', false)" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer">Fechar</button>
@@ -963,6 +963,61 @@
     <!-- SEPARADOR 2: MANUAL DE PROCEDIMENTOS COMPLETO (TODOS OS MANUSCRITOS) -->
     <!-- ================================================================= -->
     <div id="tab-producao" class="tab-panel hidden space-y-6">
+
+      <!-- NOTAS GERAIS A NÃO ESQUECER (REGRAS E LEMBRETES PERMANENTES) -->
+      <section id="sec-notas-gerais" class="searchable-card bg-white rounded-2xl shadow-xs border-2 border-amber-300/80 p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 pb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <span class="w-2.5 h-6 bg-amber-500 rounded-full inline-block"></span>
+              Notas Gerais a Não Esquecer (Regras &amp; Lembretes)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Para critérios, exceções e formas de trabalhar que não são tarefas pontuais da To-Do List. Sincroniza automaticamente na nuvem.
+            </p>
+          </div>
+          <span id="notas-gerais-count-badge" class="px-3 py-1 rounded-full bg-amber-100 text-amber-950 text-xs font-extrabold">
+            0 notas
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-start bg-amber-50/50 p-3.5 rounded-xl border border-amber-200/80" onkeydown="if(event.key==='Enter' && !event.shiftKey && document.activeElement.id!=='nota-geral-texto'){event.preventDefault(); adicionarNotaGeral();}">
+          <div class="md:col-span-3">
+            <label for="nota-geral-titulo" class="block text-[11px] font-bold text-amber-950 mb-1">Tema / Assunto (opcional)</label>
+            <input
+              type="text"
+              id="nota-geral-titulo"
+              placeholder="Ex: Folheado Cerejeira, Orlas..."
+              class="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-900 focus:outline-none focus:border-amber-600"
+            >
+          </div>
+          <div class="md:col-span-7">
+            <label for="nota-geral-texto" class="block text-[11px] font-bold text-amber-950 mb-1">Nota / Como Fazer / Regra a Não Esquecer *</label>
+            <textarea
+              id="nota-geral-texto"
+              rows="2"
+              placeholder="Escreve aqui o lembrete ou regra a não esquecer..."
+              class="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-slate-900 focus:outline-none focus:border-amber-600"
+            ></textarea>
+          </div>
+          <div class="md:col-span-2 md:pt-5">
+            <button
+              type="button"
+              onclick="adicionarNotaGeral()"
+              class="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer"
+            >
+              + Guardar Nota
+            </button>
+          </div>
+        </div>
+
+        <div id="notas-gerais-lista" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div class="col-span-full bg-slate-50 rounded-xl border border-dashed border-slate-300 p-6 text-center text-slate-500 text-xs sm:text-sm">
+            Ainda não tens notas gerais guardadas. Escreve acima uma regra ou lembrete a não esquecer.
+          </div>
+        </div>
+      </section>
+
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
 
         <!-- 1. Materiais, Equivalências, Medidas e Encomendas -->
@@ -1490,7 +1545,9 @@
               <span class="w-2.5 h-6 bg-emerald-600 rounded-full inline-block"></span>
               Lista de Tarefas & Apontamentos Rápidos (To-Do List)
             </h2>
-            <p class="text-xs text-slate-500 mt-0.5">Aponta qualquer tarefa ou recado. Sincroniza automaticamente entre PC, telemóvel e tablet.</p>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Aponta qualquer tarefa ou recado. Para regras ou lembretes permanentes a não esquecer, usa as <button type="button" onclick="mudarSeparador('tab-producao'); setTimeout(() => { const el = document.getElementById('sec-notas-gerais'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 60);" class="font-bold text-amber-800 underline hover:text-amber-950 cursor-pointer">Notas Gerais no Manual</button>.
+            </p>
           </div>
           <div class="flex items-center gap-2">
             <span id="cloud-sync-badge" class="px-2.5 py-1 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-bold">
@@ -2138,6 +2195,22 @@
           return false;
         }
       },
+      saveNotasGerais: async function(listaNotas) {
+        if (!this.ready || !this.db) return false;
+        try {
+          const ref = doc(this.db, "fabrica_notas_gerais_v1", "unico");
+          await setDoc(ref, {
+            notasJson: JSON.stringify(Array.isArray(listaNotas) ? listaNotas : []),
+            updatedAt: Date.now()
+          }, { merge: true });
+          ocultarErroNuvem();
+          return true;
+        } catch (e) {
+          console.error("Erro ao gravar notas gerais na nuvem:", e);
+          mostrarErroNuvem(e.message || String(e));
+          return false;
+        }
+      },
       saveArmazem: async function(dadosObj) {
         if (!this.ready || !this.db || !dadosObj) return false;
         try {
@@ -2300,6 +2373,17 @@
             window.fundirTodosComNuvem(Array.from(mapaRemoto.values()));
           }
 
+          const notasGeraisRef = doc(this.db, "fabrica_notas_gerais_v1", "unico");
+          const notasGeraisSnap = await getDoc(notasGeraisRef);
+          if (notasGeraisSnap.exists() && notasGeraisSnap.data().notasJson) {
+            try {
+              const remNotas = JSON.parse(notasGeraisSnap.data().notasJson);
+              if (typeof window.fundirNotasGeraisComNuvem === "function") {
+                window.fundirNotasGeraisComNuvem(remNotas);
+              }
+            } catch (e) {}
+          }
+
           const armRef = doc(this.db, "fabrica_armazem_v1", "unico");
           const armSnap = await getDoc(armRef);
           if (armSnap.exists() && armSnap.data().armazemJson) {
@@ -2399,6 +2483,20 @@
           mostrarErroNuvem(err.message || String(err));
         });
 
+        const notasGeraisRef = doc(db, "fabrica_notas_gerais_v1", "unico");
+        onSnapshot(notasGeraisRef, (docSnap) => {
+          if (docSnap.exists() && docSnap.data().notasJson) {
+            try {
+              const remNotas = JSON.parse(docSnap.data().notasJson);
+              if (typeof window.fundirNotasGeraisComNuvem === "function") {
+                window.fundirNotasGeraisComNuvem(remNotas);
+              }
+            } catch (e) {}
+          }
+        }, (err) => {
+          console.error("Erro na escuta das notas gerais:", err);
+        });
+
         const armRef = doc(db, "fabrica_armazem_v1", "unico");
         onSnapshot(armRef, (docSnap) => {
           if (docSnap.exists() && docSnap.data().armazemJson) {
@@ -2481,6 +2579,7 @@
     const STORAGE_KEY_CATALOG = "mc_fabrica_catalogo_v3";
     const STORAGE_KEY_TODOS = "mc_fabrica_todos_v1";
     const STORAGE_KEY_ROTINAS = "mc_fabrica_rotinas_v1";
+    const STORAGE_KEY_NOTAS_GERAIS = "mc_fabrica_notas_gerais_v1";
 
     function verificarPin() {
       const inputEl = document.getElementById("pin-input");
@@ -2665,6 +2764,160 @@
       const cont = document.getElementById(containerId);
       if (!cont) return;
       cont.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+    }
+
+    // =================================================================
+    // NOTAS GERAIS A NÃO ESQUECER (REGRAS E LEMBRETES PERMANENTES)
+    // =================================================================
+    let notasGeraisLista = [];
+    let notaGeralEmEdicaoId = null;
+
+    function carregarNotasGerais() {
+      try {
+        const guardadas = JSON.parse(localStorage.getItem(STORAGE_KEY_NOTAS_GERAIS) || "[]");
+        if (Array.isArray(guardadas)) {
+          notasGeraisLista = guardadas;
+        }
+      } catch (e) {
+        notasGeraisLista = [];
+      }
+      renderizarNotasGerais();
+    }
+
+    function salvarNotasGerais() {
+      try {
+        localStorage.setItem(STORAGE_KEY_NOTAS_GERAIS, JSON.stringify(notasGeraisLista));
+      } catch (e) {}
+      renderizarNotasGerais();
+      if (window._cloudSync && window._cloudSync.ready) {
+        window._cloudSync.saveNotasGerais(notasGeraisLista);
+      }
+    }
+
+    window.fundirNotasGeraisComNuvem = function(remLista) {
+      if (!Array.isArray(remLista)) return;
+      const mapa = new Map();
+      notasGeraisLista.forEach(n => mapa.set(String(n.id), n));
+      remLista.forEach(r => {
+        const k = String(r.id);
+        const loc = mapa.get(k);
+        if (!loc || (Number(r.updatedAt) || 0) >= (Number(loc.updatedAt) || 0)) {
+          mapa.set(k, r);
+        }
+      });
+      notasGeraisLista = Array.from(mapa.values()).sort((a, b) => Number(b.id) - Number(a.id));
+      try {
+        localStorage.setItem(STORAGE_KEY_NOTAS_GERAIS, JSON.stringify(notasGeraisLista));
+      } catch (e) {}
+      renderizarNotasGerais();
+    };
+
+    function adicionarNotaGeral() {
+      const titEl = document.getElementById("nota-geral-titulo");
+      const txtEl = document.getElementById("nota-geral-texto");
+      if (!txtEl) return;
+
+      const titulo = (titEl ? titEl.value : "").trim();
+      const texto = txtEl.value.trim();
+      if (!texto) {
+        mostrarToast("Escreve primeiro a nota ou regra a não esquecer.");
+        txtEl.focus();
+        return;
+      }
+
+      if (notaGeralEmEdicaoId !== null) {
+        const alvo = notasGeraisLista.find(n => Number(n.id) === Number(notaGeralEmEdicaoId));
+        if (alvo) {
+          alvo.titulo = titulo;
+          alvo.texto = texto;
+          alvo.atualizadoEm = formatarDataHoraAtual();
+          alvo.updatedAt = Date.now();
+        }
+        notaGeralEmEdicaoId = null;
+        if (titEl) titEl.value = "";
+        txtEl.value = "";
+        salvarNotasGerais();
+        mostrarToast("Nota geral atualizada!");
+        return;
+      }
+
+      const agora = Date.now();
+      notasGeraisLista.unshift({
+        id: agora,
+        titulo,
+        texto,
+        criadoEm: formatarDataHoraAtual(),
+        atualizadoEm: null,
+        updatedAt: agora
+      });
+
+      if (titEl) titEl.value = "";
+      txtEl.value = "";
+      txtEl.focus();
+      salvarNotasGerais();
+      mostrarToast("Nota geral guardada a não esquecer!");
+    }
+
+    function editarNotaGeral(id) {
+      const alvo = notasGeraisLista.find(n => Number(n.id) === Number(id));
+      if (!alvo) return;
+      const titEl = document.getElementById("nota-geral-titulo");
+      const txtEl = document.getElementById("nota-geral-texto");
+      if (titEl) titEl.value = alvo.titulo || "";
+      if (txtEl) {
+        txtEl.value = alvo.texto || "";
+        txtEl.focus();
+      }
+      notaGeralEmEdicaoId = alvo.id;
+      mostrarToast("A editar nota geral. Clica em '+ Guardar Nota' para aplicar.");
+    }
+
+    function removerNotaGeral(id) {
+      notasGeraisLista = notasGeraisLista.filter(n => Number(n.id) !== Number(id));
+      if (Number(notaGeralEmEdicaoId) === Number(id)) {
+        notaGeralEmEdicaoId = null;
+        const titEl = document.getElementById("nota-geral-titulo");
+        const txtEl = document.getElementById("nota-geral-texto");
+        if (titEl) titEl.value = "";
+        if (txtEl) txtEl.value = "";
+      }
+      salvarNotasGerais();
+      mostrarToast("Nota geral removida.");
+    }
+
+    function renderizarNotasGerais() {
+      const cont = document.getElementById("notas-gerais-lista");
+      const badge = document.getElementById("notas-gerais-count-badge");
+      if (!cont) return;
+
+      if (badge) {
+        badge.textContent = `${notasGeraisLista.length} ${notasGeraisLista.length === 1 ? "nota" : "notas"}`;
+      }
+
+      if (notasGeraisLista.length === 0) {
+        cont.innerHTML = `
+          <div class="col-span-full bg-slate-50 rounded-xl border border-dashed border-slate-300 p-6 text-center text-slate-500 text-xs sm:text-sm">
+            Ainda não tens notas gerais guardadas. Escreve acima uma regra ou lembrete a não esquecer.
+          </div>
+        `;
+        return;
+      }
+
+      cont.innerHTML = notasGeraisLista.map(n => `
+        <div class="p-3.5 rounded-xl bg-amber-50/40 border border-amber-200 flex flex-col justify-between space-y-2.5">
+          <div class="space-y-1">
+            ${n.titulo ? `<h3 class="text-xs sm:text-sm font-black text-amber-950">${escapeHtml(n.titulo)}</h3>` : ""}
+            <p class="text-xs text-slate-800 whitespace-pre-line break-words leading-relaxed">${escapeHtml(n.texto)}</p>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-amber-200/60 text-[10px] text-slate-500">
+            <span>${escapeHtml(n.atualizadoEm ? `Editada ${n.atualizadoEm}` : n.criadoEm)}</span>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="editarNotaGeral(${n.id})" class="font-bold text-amber-900 hover:underline cursor-pointer">Editar</button>
+              <button type="button" onclick="removerNotaGeral(${n.id})" class="font-bold text-rose-700 hover:underline cursor-pointer">Remover</button>
+            </div>
+          </div>
+        </div>
+      `).join("");
     }
 
     // =================================================================
@@ -4581,6 +4834,7 @@
       }
       if (window._cloudSync && window._cloudSync.ready) {
         await window._cloudSync.saveAllTodos(todosLista);
+        await window._cloudSync.saveNotasGerais(notasGeraisLista);
         if (window._armazemAtual) {
           await window._cloudSync.saveArmazem(window._armazemAtual);
         }
@@ -6782,6 +7036,7 @@
       ativarScrollHorizontalPC(document.getElementById("catalogo-galeria-grid"));
       carregarCatalogo();
       carregarTodos();
+      carregarNotasGerais();
       carregarRotinas();
       carregarArmazem();
       descodificarCodigoEncomenda();
