@@ -235,23 +235,23 @@
     <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4 border border-slate-200 max-h-[92vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b border-slate-200 pb-3">
         <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
-          <span class="text-emerald-600">&#10003;</span> Dar Baixa de Material Cortado
+          <span class="text-emerald-600">&#10003;</span> Dar Baixa de Material Cortado / Enviado
         </h3>
         <button type="button" onclick="toggleModal('arm-baixa-cortado-modal', false)" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2 py-1 rounded-lg cursor-pointer">&#10005;</button>
       </div>
       <p class="text-xs text-slate-600 leading-relaxed">
-        Regista a saída direta de <strong>material cortado</strong>. Abate automaticamente no <strong>Físico</strong> do armazém e adiciona o movimento à lista pronta para o <strong>Iduna</strong>.
+        Regista a saída de material cortado pelo <strong>Lucas</strong> ou enviado para a <strong>Carpiguima</strong> / <strong>Hyunda</strong>. Abate automaticamente no <strong>Físico</strong> do armazém e adiciona o movimento à lista pronta para o <strong>Iduna</strong>.
       </p>
       <div class="space-y-3 text-xs">
         <div>
-          <label class="block font-bold text-slate-700 mb-1">Material Cortado *</label>
+          <label class="block font-bold text-slate-700 mb-1">Material *</label>
           <select id="cortado-mat-select" onchange="aoMudarSelectMaterialCortado()" class="w-full font-bold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-600">
           </select>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div>
-            <label class="block font-bold text-slate-700 mb-1">Qtd. Cortada *</label>
+            <label class="block font-bold text-slate-700 mb-1">Qtd. a Dar Baixa *</label>
             <input type="number" id="cortado-qty" min="0.1" step="any" placeholder="Ex: 2" class="w-full font-mono font-black bg-emerald-50 border border-emerald-400 rounded-xl px-3 py-2 text-sm text-emerald-950 focus:outline-none focus:border-emerald-600">
           </div>
           <div>
@@ -259,7 +259,7 @@
             <input type="text" id="cortado-order-num" placeholder="Ex: 100704" class="w-full font-mono font-extrabold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-600">
           </div>
           <div>
-            <label class="block font-bold text-slate-700 mb-1">Destino / Corte</label>
+            <label class="block font-bold text-slate-700 mb-1">Corte / Destino</label>
             <select id="cortado-dest" onchange="aoMudarDestinoCortado()" class="w-full font-bold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-600">
               <option value="Lucas">Lucas</option>
               <option value="Carpiguima">Carpiguima</option>
@@ -5885,6 +5885,16 @@
                 class="w-full font-mono font-extrabold bg-amber-50/70 border border-amber-300 rounded-lg px-2 py-1 text-xs text-amber-950"
               >
             </div>
+          </div>
+
+          <div class="pt-1 flex justify-end">
+            <button
+              type="button"
+              onclick="abrirModalBaixaMaterialCortado('${mat.id}')"
+              class="w-full py-1.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <span>&#10003; Baixa Corte / Envio (Lucas / Carpiguima / Hyunda)</span>
+            </button>
           </div>
         </div>
       `;
