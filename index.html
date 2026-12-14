@@ -684,9 +684,26 @@
           </div>
 
           <!-- Galeria Rápida de Materiais Guardados no Catálogo -->
-          <div id="catalogo-galeria-wrapper" class="pt-2 border-t border-slate-100">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Catálogo Rápido (<span id="catalogo-total-count">0</span> guardadas - roda do rato ou arrasta p/ deslocar):</span>
+          <div id="catalogo-galeria-wrapper" class="pt-2 border-t border-slate-100 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Catálogo Rápido (<span id="catalogo-total-count">0</span> guardadas):</span>
+              <div class="relative w-full sm:w-56">
+                <span class="absolute inset-y-0 left-2.5 flex items-center text-slate-400 text-xs pointer-events-none">&#128269;</span>
+                <input
+                  type="text"
+                  id="catalogo-quick-search"
+                  oninput="atualizarDatalistCatalogo()"
+                  placeholder="Filtrar catálogo (código, ref, desc)..."
+                  class="w-full bg-slate-50 border border-slate-300 rounded-lg pl-7 pr-6 py-1 text-[11px] font-semibold text-slate-900 focus:outline-none focus:border-blue-600"
+                >
+                <button
+                  type="button"
+                  id="catalogo-clear-search-btn"
+                  onclick="limparPesquisaCatalogo()"
+                  class="hidden absolute inset-y-0 right-2 flex items-center text-slate-400 hover:text-slate-700 text-[11px] font-bold cursor-pointer"
+                  title="Limpar filtro do catálogo"
+                >&#10005;</button>
+              </div>
             </div>
             <div id="catalogo-galeria-grid" class="flex items-center gap-2 overflow-x-auto pb-2 catalog-h-scroll drag-scroll-active"></div>
           </div>
@@ -844,9 +861,28 @@
             <span id="pieces-summary-counter" class="text-xs sm:text-sm font-extrabold text-slate-900">
               Total: 0 peças em 0 medidas diferentes
             </span>
-            <button type="button" onclick="executarOtimizacao(true)" class="no-print px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-blue-400 text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer">
-              &#9654; Otimizar Planos de Corte
-            </button>
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="no-print relative w-48 sm:w-56">
+                <span class="absolute inset-y-0 left-2.5 flex items-center text-slate-400 text-xs pointer-events-none">&#128269;</span>
+                <input
+                  type="text"
+                  id="pieces-quick-search"
+                  oninput="renderizarTabelaPecas()"
+                  placeholder="Procurar peça / medida..."
+                  class="w-full bg-white border border-slate-300 rounded-lg pl-7 pr-6 py-1 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-600"
+                >
+                <button
+                  type="button"
+                  id="pieces-clear-search-btn"
+                  onclick="limparPesquisaPecas()"
+                  class="hidden absolute inset-y-0 right-2 flex items-center text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer"
+                  title="Limpar pesquisa de peças"
+                >&#10005;</button>
+              </div>
+              <button type="button" onclick="executarOtimizacao(true)" class="no-print px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-blue-400 text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer">
+                &#9654; Otimizar Planos de Corte
+              </button>
+            </div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -1426,6 +1462,29 @@
     <!-- ================================================================= -->
     <div id="tab-maquina" class="tab-panel hidden space-y-6">
 
+      <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="text-xs text-slate-600">
+          <strong class="text-slate-900">Pesquisa rápida na máquina:</strong> filtra passos, calibração, folgas ou regras do incisor.
+        </div>
+        <div class="relative w-full sm:w-72">
+          <span class="absolute inset-y-0 left-3 flex items-center text-slate-400 text-xs pointer-events-none">&#128269;</span>
+          <input
+            type="text"
+            id="maquina-quick-search"
+            oninput="filtrarMaquina()"
+            placeholder="Ex: incisor, HPL, 60 mm, Nuno..."
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-7 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-600"
+          >
+          <button
+            type="button"
+            id="maquina-clear-search-btn"
+            onclick="limparPesquisaMaquina()"
+            class="hidden absolute inset-y-0 right-2.5 flex items-center text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer"
+            title="Limpar pesquisa"
+          >&#10005;</button>
+        </div>
+      </div>
+
       <div class="bg-rose-950 text-rose-50 rounded-2xl p-4 sm:p-5 border border-rose-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-start gap-3">
           <span class="text-2xl">&#9888;</span>
@@ -1442,7 +1501,7 @@
 
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <!-- Etapa 1: Passos 1 a 8 -->
-        <section class="searchable-card bg-white rounded-2xl shadow-xs border border-slate-200 p-5 space-y-3">
+        <section class="searchable-card maquina-filter-card bg-white rounded-2xl shadow-xs border border-slate-200 p-5 space-y-3">
           <h3 class="text-base font-extrabold text-slate-900 border-b border-slate-100 pb-2.5 flex items-center gap-2">
             <span class="w-6 h-6 rounded-lg bg-slate-900 text-blue-400 flex items-center justify-center text-xs font-black">1</span>
             Ligar Máquina & Calibração (1–8)
@@ -1483,7 +1542,7 @@
         </section>
 
         <!-- Etapa 2: Maestro Pattern & Folgas (9 a 15) -->
-        <section class="searchable-card bg-white rounded-2xl shadow-xs border border-slate-200 p-5 space-y-3">
+        <section class="searchable-card maquina-filter-card bg-white rounded-2xl shadow-xs border border-slate-200 p-5 space-y-3">
           <h3 class="text-base font-extrabold text-slate-900 border-b border-slate-100 pb-2.5 flex items-center gap-2">
             <span class="w-6 h-6 rounded-lg bg-slate-900 text-blue-400 flex items-center justify-center text-xs font-black">2</span>
             Maestro Pattern & Folgas (9–15)
@@ -1507,7 +1566,7 @@
         </section>
 
         <!-- Etapa 3: Execução de Corte no HPL e Carga (16 a 21) -->
-        <section class="searchable-card bg-white rounded-2xl shadow-xs border border-slate-200 p-5 space-y-3">
+        <section class="searchable-card maquina-filter-card bg-white rounded-2xl shadow-xs border border-slate-200 p-5 space-y-3">
           <h3 class="text-base font-extrabold text-slate-900 border-b border-slate-100 pb-2.5 flex items-center gap-2">
             <span class="w-6 h-6 rounded-lg bg-slate-900 text-blue-400 flex items-center justify-center text-xs font-black">3</span>
             Execução HPL & Carga DX/SX (16–21)
@@ -1671,6 +1730,28 @@
               <span id="arm-open-orders-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-600 text-white">0</span>
             </button>
           </div>
+        </div>
+
+        <!-- Barra de Pesquisa Geral no Armazém -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="relative flex-1">
+            <span class="absolute inset-y-0 left-3 flex items-center text-slate-400 text-sm pointer-events-none">&#128269;</span>
+            <input
+              type="text"
+              id="arm-global-search"
+              oninput="renderizarArmazemCompleto()"
+              placeholder="Pesquisar por palavra-chave, material (ex: L2201), ref. (ex: 01032567), designação (ex: Toupeira) ou nº encomenda..."
+              class="w-full bg-white border border-slate-300 rounded-xl pl-9 pr-8 py-2 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:border-blue-600"
+            >
+            <button
+              type="button"
+              id="arm-clear-search-btn"
+              onclick="limparPesquisaArmazem()"
+              class="hidden absolute inset-y-0 right-2.5 flex items-center text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer"
+              title="Limpar pesquisa"
+            >&#10005;</button>
+          </div>
+          <span id="arm-search-summary" class="text-[11px] font-bold text-slate-500 whitespace-nowrap"></span>
         </div>
 
         <!-- SUB-VISTA 1: POR MATERIAL -->
@@ -2017,6 +2098,28 @@
             >
               + Encomendar Orla
             </button>
+          </div>
+        </div>
+
+        <!-- Pesquisa Rápida nas Encomendas de MP -->
+        <div class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600">Linhas registadas:</span>
+          <div class="relative w-full sm:w-80">
+            <span class="absolute inset-y-0 left-3 flex items-center text-slate-400 text-xs pointer-events-none">&#128269;</span>
+            <input
+              type="text"
+              id="emp-quick-search"
+              oninput="renderizarListaEncomendaMP()"
+              placeholder="Pesquisar material, ref. ou encomenda..."
+              class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-7 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-600"
+            >
+            <button
+              type="button"
+              id="emp-clear-search-btn"
+              onclick="limparPesquisaEncomendaMP()"
+              class="hidden absolute inset-y-0 right-2.5 flex items-center text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer"
+              title="Limpar pesquisa"
+            >&#10005;</button>
           </div>
         </div>
 
@@ -2758,6 +2861,34 @@
       const input = document.getElementById("search-input");
       if (input) input.value = "";
       filtrarManual();
+    }
+
+    function filtrarMaquina() {
+      const input = document.getElementById("maquina-quick-search");
+      const clearBtn = document.getElementById("maquina-clear-search-btn");
+      const termo = (input ? input.value : "").trim().toLowerCase();
+
+      if (clearBtn) {
+        if (termo) clearBtn.classList.remove("hidden");
+        else clearBtn.classList.add("hidden");
+      }
+
+      document.querySelectorAll(".maquina-filter-card").forEach(card => {
+        if (!termo || card.textContent.toLowerCase().includes(termo)) {
+          card.classList.remove("hidden");
+        } else {
+          card.classList.add("hidden");
+        }
+      });
+    }
+
+    function limparPesquisaMaquina() {
+      const input = document.getElementById("maquina-quick-search");
+      if (input) {
+        input.value = "";
+        input.focus();
+      }
+      filtrarMaquina();
     }
 
     function limparChecks(containerId) {
@@ -3523,6 +3654,15 @@
       aoEscreverReferencia(material);
     }
 
+    function limparPesquisaCatalogo() {
+      const inp = document.getElementById("catalogo-quick-search");
+      if (inp) {
+        inp.value = "";
+        inp.focus();
+      }
+      atualizarDatalistCatalogo();
+    }
+
     function atualizarDatalistCatalogo() {
       const dl = document.getElementById("catalogo-datalist");
       if (dl) {
@@ -3534,6 +3674,23 @@
       const countSpan = document.getElementById("catalogo-total-count");
       if (countSpan) countSpan.textContent = catalogoRefs.length;
 
+      const searchEl = document.getElementById("catalogo-quick-search");
+      const clearBtn = document.getElementById("catalogo-clear-search-btn");
+      const termo = (searchEl ? searchEl.value : "").trim().toLowerCase();
+      if (clearBtn) {
+        if (termo) clearBtn.classList.remove("hidden");
+        else clearBtn.classList.add("hidden");
+      }
+
+      const itensFiltrados = termo
+        ? catalogoRefs.filter(r =>
+            (r.code || "").toLowerCase().includes(termo) ||
+            (r.refSage || "").toLowerCase().includes(termo) ||
+            (r.desc || "").toLowerCase().includes(termo) ||
+            (r.material || "").toLowerCase().includes(termo)
+          )
+        : catalogoRefs;
+
       const gal = document.getElementById("catalogo-galeria-grid");
       if (gal) {
         ativarScrollHorizontalPC(gal);
@@ -3541,7 +3698,11 @@
           gal.innerHTML = `<span class="text-xs text-slate-400 italic py-1">Nenhum material guardado ainda. Preenche acima e clica em "Guardar Ref. no Catálogo".</span>`;
           return;
         }
-        gal.innerHTML = catalogoRefs.map(r => {
+        if (itensFiltrados.length === 0) {
+          gal.innerHTML = `<span class="text-xs text-slate-500 italic py-1">Sem correspondências no catálogo para "${escapeHtml(termo)}".</span>`;
+          return;
+        }
+        gal.innerHTML = itensFiltrados.map(r => {
           const thumb = r.photo
             ? `<img src="${r.photo}" alt="${escapeHtml(r.code)}" class="w-7 h-7 rounded-md object-cover border border-slate-300 shrink-0">`
             : `<span class="w-7 h-7 rounded-md bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-black shrink-0">${escapeHtml(r.code.slice(0, 3))}</span>`;
@@ -4069,10 +4230,27 @@
       executarOtimizacao(false);
     }
 
+    function limparPesquisaPecas() {
+      const inp = document.getElementById("pieces-quick-search");
+      if (inp) {
+        inp.value = "";
+        inp.focus();
+      }
+      renderizarTabelaPecas();
+    }
+
     function renderizarTabelaPecas() {
       const wrapper = document.getElementById("pieces-table-wrapper");
       const tbody = document.getElementById("pieces-tbody");
       const counter = document.getElementById("pieces-summary-counter");
+      const searchInp = document.getElementById("pieces-quick-search");
+      const clearBtn = document.getElementById("pieces-clear-search-btn");
+      const termo = (searchInp ? searchInp.value : "").trim().toLowerCase();
+
+      if (clearBtn) {
+        if (termo) clearBtn.classList.remove("hidden");
+        else clearBtn.classList.add("hidden");
+      }
 
       if (pecasLista.length === 0) {
         wrapper.classList.add("hidden");
@@ -4084,7 +4262,28 @@
       const totalUnidades = pecasLista.reduce((acc, p) => acc + p.qty, 0);
       counter.textContent = `Total: ${totalUnidades} peça(s) em ${pecasLista.length} medida(s) diferente(s)`;
 
-      tbody.innerHTML = pecasLista.map(p => {
+      const filtradas = termo
+        ? pecasLista.filter(p =>
+            (p.label || "").toLowerCase().includes(termo) ||
+            `${p.finalL}x${p.finalW}`.includes(termo) ||
+            `${p.cutL}x${p.cutW}`.includes(termo) ||
+            String(p.pieceThick || "").includes(termo) ||
+            (p.notasTexto || "").toLowerCase().includes(termo)
+          )
+        : pecasLista;
+
+      if (filtradas.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-5 px-3 text-center text-slate-500 text-xs">
+              Nenhuma peça encontrada para "${escapeHtml(termo)}".
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtradas.map(p => {
         const espPeca = p.pieceThick || obterEspessuraPlacaMae();
         const temOrla = p.edgeThick > 0 && (p.edgeC > 0 || p.edgeL > 0);
         const orlaBadge = temOrla
@@ -5255,6 +5454,57 @@
       renderizarArmazemEncomendas();
     }
 
+    function obterTermoPesquisaArmazem() {
+      const inp = document.getElementById("arm-global-search");
+      return (inp ? inp.value : "").trim().toLowerCase();
+    }
+
+    function limparPesquisaArmazem() {
+      const inp = document.getElementById("arm-global-search");
+      if (inp) {
+        inp.value = "";
+        inp.focus();
+      }
+      renderizarArmazemCompleto();
+    }
+
+    function materialCorrespondePesquisaArmazem(mat, termo) {
+      if (!termo) return true;
+      const nomeMat = String(mat.nome || "").toLowerCase();
+      if (nomeMat.includes(termo) || String(mat.unidade || "").toLowerCase().includes(termo)) {
+        return true;
+      }
+
+      const reservasMat = obterReservasDetalhadasPorMaterial(mat.id);
+      if (reservasMat.some(r =>
+        String(r.orderNum || "").toLowerCase().includes(termo) ||
+        String(r.destino || "").toLowerCase().includes(termo)
+      )) {
+        return true;
+      }
+
+      const linhasMP = obterEncomendasMPPorMaterialArmazem(mat.id, mat.nome);
+      if (linhasMP.some(l =>
+        String(l.material || "").toLowerCase().includes(termo) ||
+        String(l.referencia || "").toLowerCase().includes(termo) ||
+        String(l.encomenda || "").toLowerCase().includes(termo)
+      )) {
+        return true;
+      }
+
+      if (catalogoRefs.some(c => {
+        const codeLow = String(c.code || "").toLowerCase();
+        const descLow = String(c.desc || "").toLowerCase();
+        const refLow = String(c.refSage || "").toLowerCase();
+        const ligaComMat = codeLow && (nomeMat.includes(codeLow) || (descLow && nomeMat.includes(descLow)));
+        return ligaComMat && (codeLow.includes(termo) || descLow.includes(termo) || refLow.includes(termo));
+      })) {
+        return true;
+      }
+
+      return false;
+    }
+
     function calcularReservadoPorMaterial(matId) {
       return armazemDados.reservas
         .filter(r => r.matId === matId)
@@ -5640,16 +5890,23 @@
       `;
     }
 
-    function renderizarPainelAChegar() {
+    function renderizarPainelAChegar(termoGlobal) {
       const listEl = document.getElementById("arm-achegar-list");
       const countBadge = document.getElementById("arm-achegar-count-badge");
       if (!listEl) return;
 
+      const termo = (termoGlobal || "").trim().toLowerCase();
       const itensAChegar = [];
       armazemDados.reservas.forEach(r => {
         const q = Number(r.qtdAChegar) || 0;
         if (q > 0) {
-          itensAChegar.push(r);
+          if (!termo ||
+            String(r.orderNum || "").toLowerCase().includes(termo) ||
+            String(r.destino || "").toLowerCase().includes(termo) ||
+            String(r.matNome || "").toLowerCase().includes(termo)
+          ) {
+            itensAChegar.push(r);
+          }
         }
       });
 
@@ -5658,7 +5915,9 @@
       if (itensAChegar.length === 0) {
         listEl.innerHTML = `
           <div class="col-span-full bg-white/80 rounded-xl border border-dashed border-blue-300 p-4 text-center text-blue-900/80 text-xs">
-            Nenhum pedido "A Chegar" registado por encomenda neste momento. Quando preencheres a <strong>Qtd. a Encomendar</strong> em <strong>Encomenda de MP</strong>, aparece aqui automaticamente.
+            ${termo
+              ? `Nenhum pedido "A Chegar" encontrado para "${escapeHtml(termo)}".`
+              : `Nenhum pedido "A Chegar" registado por encomenda neste momento. Quando preencheres a <strong>Qtd. a Encomendar</strong> em <strong>Encomenda de MP</strong>, aparece aqui automaticamente.`}
           </div>
         `;
         return;
@@ -6000,19 +6259,30 @@
       mostrarToast(`Baixa de ${qty} ${mat.unidade || "placas"} (${mat.nome}) registada e enviada para o Iduna!`);
     }
 
-    function renderizarArmazemMateriais() {
-      renderizarPainelAChegar();
+    function renderizarArmazemMateriais(termoGlobal) {
+      const termo = (termoGlobal || "").trim().toLowerCase();
+      renderizarPainelAChegar(termo);
       const stdGrid = document.getElementById("arm-standard-grid");
       const espGrid = document.getElementById("arm-especificos-grid");
+      const summaryEl = document.getElementById("arm-search-summary");
       if (!stdGrid || !espGrid) return;
 
-      const standards = armazemDados.materiais.filter(m => m.categoria === "standard");
-      const especificos = armazemDados.materiais.filter(m => m.categoria !== "standard");
+      const standards = armazemDados.materiais.filter(m => m.categoria === "standard" && materialCorrespondePesquisaArmazem(m, termo));
+      const especificos = armazemDados.materiais.filter(m => m.categoria !== "standard" && materialCorrespondePesquisaArmazem(m, termo));
+
+      if (summaryEl) {
+        const totalVisiveis = standards.length + especificos.length;
+        summaryEl.textContent = termo
+          ? `${totalVisiveis} material(ais) encontrado(s) para "${termo}"`
+          : `${armazemDados.materiais.length} material(ais) no armazém`;
+      }
 
       if (standards.length === 0) {
         stdGrid.innerHTML = `
           <div class="col-span-full bg-slate-50 rounded-2xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500">
-            Sem cartões de stock standard nesta fase. São criados automaticamente ao registar encomendas em <strong>Encomenda de MP</strong> ou no formulário abaixo.
+            ${termo
+              ? `Nenhum cartão de stock standard corresponde a "${escapeHtml(termo)}".`
+              : `Sem cartões de stock standard nesta fase. São criados automaticamente ao registar encomendas em <strong>Encomenda de MP</strong> ou no formulário abaixo.`}
           </div>
         `;
       } else {
@@ -6022,7 +6292,9 @@
       if (especificos.length === 0) {
         espGrid.innerHTML = `
           <div class="col-span-full bg-slate-50 rounded-2xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500">
-            Nenhum material registado ainda. Ao otimizar ou preencher em <strong>Encomenda de MP</strong>, os cartões aparecem aqui automaticamente com o Físico, Reservado e A Chegar.
+            ${termo
+              ? `Nenhum material específico corresponde a "${escapeHtml(termo)}".`
+              : `Nenhum material registado ainda. Ao otimizar ou preencher em <strong>Encomenda de MP</strong>, os cartões aparecem aqui automaticamente com o Físico, Reservado e A Chegar.`}
           </div>
         `;
       } else {
@@ -6048,10 +6320,11 @@
       return novo;
     }
 
-    function renderizarArmazemEncomendas() {
+    function renderizarArmazemEncomendas(termoGlobal) {
       const grid = document.getElementById("arm-orders-grid");
       const searchInput = document.getElementById("arm-order-search");
-      const termo = (searchInput ? searchInput.value : "").trim().toLowerCase();
+      const termoLocal = (searchInput ? searchInput.value : "").trim().toLowerCase();
+      const termo = termoLocal || (termoGlobal || "").trim().toLowerCase();
       if (!grid) return;
 
       const grupos = {};
@@ -6281,8 +6554,15 @@
     }
 
     function renderizarArmazemCompleto() {
-      renderizarArmazemMateriais();
-      renderizarArmazemEncomendas();
+      const termoGlobal = obterTermoPesquisaArmazem();
+      const clearBtn = document.getElementById("arm-clear-search-btn");
+      if (clearBtn) {
+        if (termoGlobal) clearBtn.classList.remove("hidden");
+        else clearBtn.classList.add("hidden");
+      }
+
+      renderizarArmazemMateriais(termoGlobal);
+      renderizarArmazemEncomendas(termoGlobal);
 
       const ordersUnicas = new Set(armazemDados.reservas.map(r => r.orderNum));
       const openBadge = document.getElementById("arm-open-orders-badge");
@@ -6921,10 +7201,27 @@
       window.print();
     }
 
+    function limparPesquisaEncomendaMP() {
+      const inp = document.getElementById("emp-quick-search");
+      if (inp) {
+        inp.value = "";
+        inp.focus();
+      }
+      renderizarListaEncomendaMP();
+    }
+
     function renderizarListaEncomendaMP() {
       const tbody = document.getElementById("emp-tbody");
       const navBadge = document.getElementById("encomenda-mp-nav-badge");
       const lista = Array.isArray(armazemDados.encomendasMP) ? armazemDados.encomendasMP : [];
+      const searchInp = document.getElementById("emp-quick-search");
+      const clearBtn = document.getElementById("emp-clear-search-btn");
+      const termo = (searchInp ? searchInp.value : "").trim().toLowerCase();
+
+      if (clearBtn) {
+        if (termo) clearBtn.classList.remove("hidden");
+        else clearBtn.classList.add("hidden");
+      }
 
       if (navBadge) {
         if (lista.length > 0) {
@@ -6947,7 +7244,26 @@
         return;
       }
 
-      tbody.innerHTML = lista.map(i => {
+      const filtradas = termo
+        ? lista.filter(i =>
+            String(i.material || "").toLowerCase().includes(termo) ||
+            String(i.referencia || "").toLowerCase().includes(termo) ||
+            String(i.encomenda || "").toLowerCase().includes(termo)
+          )
+        : lista;
+
+      if (filtradas.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-6 px-4 text-center text-slate-500 text-xs sm:text-sm">
+              Nenhuma linha de encomenda encontrada para "${escapeHtml(termo)}".
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtradas.map(i => {
         const nec = Number(i.qtdNecessaria ?? i.quantidade) || 0;
         const stk = Number(i.stock) || 0;
         const aEnc = Number(i.qtdAEncomendar) || 0;
