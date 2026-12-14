@@ -1894,7 +1894,7 @@
               Encomenda de Matéria-Prima
             </h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              Ao otimizar um material, ele entra aqui com a <strong>Qtd. Necessária</strong> (placas/orlas), <strong>Referência</strong> e <strong>Encomenda</strong>. Podes também encomendar <strong>orlas manualmente</strong> no bloco dedicado abaixo. No Armazém, <strong>Reservado</strong> = Necessária, <strong>Físico</strong> = Stock e <strong>A Chegar</strong> = Qtd. a Encomendar (<strong>Stock Virtual = Stock + A Encomendar &minus; Necessária</strong>).
+              Ao otimizar um material, ele entra aqui com a <strong>Qtd. Necessária</strong> (placas/orlas), <strong>Referência</strong> e <strong>Encomenda</strong>. Podes também encomendar <strong>orlas manualmente</strong> no bloco dedicado abaixo. Podes limpar esta lista depois de passar os materiais para o <strong>Armazém</strong> sem afetar o stock, as reservas ou os pedidos <em>A Chegar</em>.
             </p>
           </div>
           <div class="no-print flex flex-wrap items-center gap-2">
@@ -7155,30 +7155,15 @@
 
     function removerEncomendaMP(id) {
       if (!Array.isArray(armazemDados.encomendasMP)) return;
-      const itemRemovido = armazemDados.encomendasMP.find(item => item.id === id);
       armazemDados.encomendasMP = armazemDados.encomendasMP.filter(item => item.id !== id);
-
-      if (itemRemovido) {
-        const resAlvo = armazemDados.reservas.find(r => r.empLineId === id) ||
-          (itemRemovido.matArmId && itemRemovido.encomenda
-            ? armazemDados.reservas.find(r => r.matId === itemRemovido.matArmId && r.orderNum === itemRemovido.encomenda)
-            : null);
-        if (resAlvo) {
-          armazemDados.reservas = armazemDados.reservas.filter(r => r.id !== resAlvo.id);
-        }
-        if (itemRemovido.matArmId) {
-          sincronizarCampoChegarComPedidos(itemRemovido.matArmId);
-        }
-      }
-
       salvarArmazem();
-      mostrarToast("Linha removida da encomenda de matéria-prima.");
+      mostrarToast("Linha removida da lista de encomenda (reservas e stock no Armazém mantidos).");
     }
 
     function limparListaEncomendaMP() {
       armazemDados.encomendasMP = [];
       salvarArmazem();
-      mostrarToast("Lista de encomendas de matéria-prima limpa.");
+      mostrarToast("Lista de encomendas limpa! O Armazém mantém todas as reservas e chegadas.");
     }
 
     function copiarListaEncomendaMP() {
