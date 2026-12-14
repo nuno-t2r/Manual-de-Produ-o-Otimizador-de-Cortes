@@ -660,7 +660,7 @@
               <input
                 type="text"
                 id="opt-order-num"
-                oninput="executarOtimizacao(false)"
+                onchange="executarOtimizacao(false)"
                 placeholder="Ex: 100704"
                 class="w-full font-mono font-extrabold uppercase bg-blue-50 border border-blue-300 rounded-xl px-3 py-2 text-xs sm:text-sm text-blue-950 focus:outline-none focus:border-blue-600"
               >
@@ -2317,14 +2317,17 @@
       saveArmazem: async function(dadosObj) {
         if (!this.ready || !this.db || !dadosObj) return false;
         try {
+          const limpo = typeof window.normalizarEstadoArmazem === "function"
+            ? window.normalizarEstadoArmazem(dadosObj)
+            : dadosObj;
           const ref = doc(this.db, "fabrica_armazem_v1", "unico");
-          const ts = Number(dadosObj.updatedAt) || Date.now();
+          const ts = Number(limpo.updatedAt) || Date.now();
           await setDoc(ref, {
             armazemJson: JSON.stringify({
-              materiais: Array.isArray(dadosObj.materiais) ? dadosObj.materiais : [],
-              reservas: Array.isArray(dadosObj.reservas) ? dadosObj.reservas : [],
-              historicoIduna: Array.isArray(dadosObj.historicoIduna) ? dadosObj.historicoIduna : [],
-              encomendasMP: Array.isArray(dadosObj.encomendasMP) ? dadosObj.encomendasMP : [],
+              materiais: Array.isArray(limpo.materiais) ? limpo.materiais : [],
+              reservas: Array.isArray(limpo.reservas) ? limpo.reservas : [],
+              historicoIduna: Array.isArray(limpo.historicoIduna) ? limpo.historicoIduna : [],
+              encomendasMP: Array.isArray(limpo.encomendasMP) ? limpo.encomendasMP : [],
               updatedAt: ts
             }),
             updatedAt: ts
@@ -5340,18 +5343,142 @@
       return Math.max(0, Math.round((totalAtual - qtdRecebida) * 100) / 100);
     }
 
+    function normalizarEstadoArmazem(rawObj) {
+      const src = rawObj && typeof rawObj === "object" ? rawObj : {};
+      const matsBrutos = Array.isArray(src.materiais) ? src.materiais : [];
+
+      const matsMap = new Map();
+      const idAliasMap = new Map();
+
+      matsBrutos.forEach((m, idx) => {
+        if (!m || !m.nome) return;
+        const nomeLimpo = String(m.nome).trim();
+        const chaveNome = nomeLimpo.toLowerCase();
+        const idOriginal = String(m.id || `mat_${idx}`);
+
+        if (!matsMap.has(chaveNome)) {
+          const canonId = idOriginal;
+          matsMap.set(chaveNome, {
+            id: canonId,
+            nome: nomeLimpo,
+            categoria: m.categoria === "standard" ? "standard" : "especifico",
+            fisico: Math.max(0, Number(m.fisico) || 0),
+            chegar: m.chegar !== undefined && m.chegar !== null ? m.chegar : 0,
+            ideal: Math.max(0, Number(m.ideal) || 0),
+            unidade: m.unidade || (chaveNome.includes("orla") ? "mts" : "placas")
+          });
+          idAliasMap.set(idOriginal, canonId);
+        } else {
+          const existente = matsMap.get(chaveNome);
+          existente.fisico = Math.max(existente.fisico, Math.max(0, Number(m.fisico) || 0));
+          existente.ideal = Math.max(existente.ideal, Math.max(0, Number(m.ideal) || 0));
+          idAliasMap.set(idOriginal, existente.id);
+        }
+      });
+
+      const materiaisLimpos = Array.from(matsMap.values());
+      const resBrutas = Array.isArray(src.reservas) ? src.reservas : [];
+      const resMap = new Map();
+
+      resBrutas.forEach((r, idx) => {
+        if (!r) return;
+        const rawMatId = String(r.matId || "");
+        const matIdCanon = idAliasMap.get(rawMatId) || rawMatId;
+        const matObj = materiaisLimpos.find(m => m.id === matIdCanon) ||
+          materiaisLimpos.find(m => m.nome.trim().toLowerCase() === String(r.matNome || "").trim().toLowerCase());
+
+        if (!matObj) return;
+
+        const orderNum = String(r.orderNum || "S/ENC").trim().toUpperCase() || "S/ENC";
+        const destino = String(r.destino || "Lucas").trim() || "Lucas";
+        const chaveRes = `${matObj.id}__${orderNum}__${destino.toLowerCase()}`;
+
+        const qtdRes = Math.max(0, Number(r.qtdReservada) || 0);
+        const qtdCalc = Math.max(0, Number(r.qtdCalculada) || qtdRes);
+        const qtdCheg = Math.max(0, Number(r.qtdAChegar) || 0);
+
+        if (!resMap.has(chaveRes)) {
+          resMap.set(chaveRes, {
+            id: String(r.id || `res_${idx}`),
+            empLineId: r.empLineId || null,
+            orderNum,
+            destino,
+            dataReserva: r.dataReserva || obterDataHojeInput(),
+            dataPrevistaChegada: r.dataPrevistaChegada || "",
+            matId: matObj.id,
+            matNome: matObj.nome,
+            unidade: r.unidade || matObj.unidade || "placas",
+            qtdCalculada: qtdCalc,
+            margem: Number(r.margem) || 0,
+            qtdReservada: qtdRes,
+            qtdAChegar: qtdCheg
+          });
+        } else {
+          const prev = resMap.get(chaveRes);
+          prev.qtdReservada = Math.max(prev.qtdReservada, qtdRes);
+          prev.qtdCalculada = Math.max(prev.qtdCalculada, qtdCalc);
+          prev.qtdAChegar = Math.max(prev.qtdAChegar, qtdCheg);
+          if (!prev.dataPrevistaChegada && r.dataPrevistaChegada) {
+            prev.dataPrevistaChegada = r.dataPrevistaChegada;
+          }
+        }
+      });
+
+      const reservasLimpas = Array.from(resMap.values()).filter(
+        r => (Number(r.qtdReservada) || 0) > 0 || (Number(r.qtdAChegar) || 0) > 0
+      );
+
+      const empBrutas = Array.isArray(src.encomendasMP) ? src.encomendasMP : [];
+      const empMap = new Map();
+      empBrutas.forEach((e, idx) => {
+        if (!e || !e.material) return;
+        const chaveEmp = e.optKey
+          ? String(e.optKey)
+          : `${String(e.material).trim().toLowerCase()}__${String(e.encomenda || "S/ENC").trim().toUpperCase()}__${String(e.id || idx)}`;
+        if (!empMap.has(chaveEmp)) {
+          empMap.set(chaveEmp, {
+            ...e,
+            id: String(e.id || `emp_${idx}`),
+            encomenda: String(e.encomenda || "S/ENC").trim().toUpperCase() || "S/ENC"
+          });
+        }
+      });
+
+      const histBruto = Array.isArray(src.historicoIduna) ? src.historicoIduna : [];
+      const histMap = new Map();
+      histBruto.forEach((h, idx) => {
+        if (!h) return;
+        const k = String(h.id || `${h.orderNum}__${h.matNome}__${h.qtdReal}__${h.fechadoEm || idx}`);
+        if (!histMap.has(k)) {
+          histMap.set(k, h);
+        }
+      });
+
+      const normalizado = {
+        materiais: materiaisLimpos,
+        reservas: reservasLimpas,
+        historicoIduna: Array.from(histMap.values()),
+        encomendasMP: Array.from(empMap.values()),
+        updatedAt: Number(src.updatedAt) || Date.now()
+      };
+
+      normalizado.materiais.forEach(m => {
+        const pedidos = normalizado.reservas.filter(r => r.matId === m.id && (Number(r.qtdAChegar) || 0) > 0);
+        if (pedidos.length > 0) {
+          m.chegar = Math.round(pedidos.reduce((s, p) => s + (Number(p.qtdAChegar) || 0), 0) * 100) / 100;
+        }
+      });
+
+      return normalizado;
+    }
+
+    window.normalizarEstadoArmazem = normalizarEstadoArmazem;
+
     function carregarArmazem() {
       try {
         const raw = JSON.parse(localStorage.getItem(STORAGE_KEY_ARMAZEM) || "null");
         if (raw && Array.isArray(raw.materiais)) {
-          armazemDados = {
-            materiais: raw.materiais,
-            reservas: Array.isArray(raw.reservas) ? raw.reservas : [],
-            historicoIduna: Array.isArray(raw.historicoIduna) ? raw.historicoIduna : [],
-            encomendasMP: Array.isArray(raw.encomendasMP) ? raw.encomendasMP : [],
-            updatedAt: Number(raw.updatedAt) || 0
-          };
-          garantirDefaultsArmazem();
+          armazemDados = normalizarEstadoArmazem(raw);
           window._armazemAtual = armazemDados;
           renderizarArmazemCompleto();
           renderizarListaEncomendaMP();
@@ -5371,15 +5498,11 @@
     }
 
     function garantirDefaultsArmazem() {
-      if (!Array.isArray(armazemDados.materiais)) {
-        armazemDados.materiais = [];
-      }
-      if (!Array.isArray(armazemDados.encomendasMP)) {
-        armazemDados.encomendasMP = [];
-      }
+      armazemDados = normalizarEstadoArmazem(armazemDados);
     }
 
     function salvarArmazem(ignorarNuvem) {
+      armazemDados = normalizarEstadoArmazem(armazemDados);
       if (!ignorarNuvem) {
         armazemDados.updatedAt = Date.now();
       }
@@ -5400,14 +5523,7 @@
       const tsLoc = Number(armazemDados.updatedAt) || 0;
 
       if (tsRem > tsLoc || (tsRem === 0 && tsLoc === 0 && Array.isArray(remArm.materiais))) {
-        armazemDados = {
-          materiais: Array.isArray(remArm.materiais) ? remArm.materiais : [],
-          reservas: Array.isArray(remArm.reservas) ? remArm.reservas : [],
-          historicoIduna: Array.isArray(remArm.historicoIduna) ? remArm.historicoIduna : [],
-          encomendasMP: Array.isArray(remArm.encomendasMP) ? remArm.encomendasMP : [],
-          updatedAt: tsRem
-        };
-        garantirDefaultsArmazem();
+        armazemDados = normalizarEstadoArmazem(remArm);
         window._armazemAtual = armazemDados;
         try {
           localStorage.setItem(STORAGE_KEY_ARMAZEM, JSON.stringify(armazemDados));
@@ -5415,6 +5531,8 @@
         renderizarArmazemCompleto();
         renderizarListaEncomendaMP();
       } else if (tsLoc > tsRem && window._cloudSync && window._cloudSync.ready) {
+        armazemDados = normalizarEstadoArmazem(armazemDados);
+        window._armazemAtual = armazemDados;
         window._cloudSync.saveArmazem(armazemDados);
       }
     };
@@ -5760,22 +5878,30 @@
         return;
       }
 
-      const novoId = "mat_" + Date.now();
-      armazemDados.materiais.push({
-        id: novoId,
-        nome,
-        categoria: catEl.value,
-        fisico: Math.max(0, parseFloat(fisEl.value) || 0),
-        chegar: (chegEl.value || "0").trim() || 0,
-        ideal: Math.max(0, parseFloat(idealEl.value) || 0),
-        unidade: nome.toLowerCase().includes("orla") ? "mts" : "placas"
-      });
+      const existente = armazemDados.materiais.find(m => m.nome.trim().toLowerCase() === nome.toLowerCase());
+      if (existente) {
+        existente.fisico = Math.max(0, parseFloat(fisEl.value) || 0);
+        existente.chegar = (chegEl.value || "0").trim() || 0;
+        existente.ideal = Math.max(0, parseFloat(idealEl.value) || 0);
+        existente.categoria = catEl.value;
+      } else {
+        const novoId = "mat_" + Date.now();
+        armazemDados.materiais.push({
+          id: novoId,
+          nome,
+          categoria: catEl.value,
+          fisico: Math.max(0, parseFloat(fisEl.value) || 0),
+          chegar: (chegEl.value || "0").trim() || 0,
+          ideal: Math.max(0, parseFloat(idealEl.value) || 0),
+          unidade: nome.toLowerCase().includes("orla") ? "mts" : "placas"
+        });
+      }
 
       nomeEl.value = "";
       fisEl.value = "0";
       chegEl.value = "0";
       salvarArmazem();
-      mostrarToast(`Material "${nome}" adicionado ao armazém!`);
+      mostrarToast(`Material "${nome}" guardado no armazém!`);
     }
 
     function removerMaterialArmazem(matId) {
@@ -6030,7 +6156,7 @@
 
       if (!mat) return;
 
-      const resExistente = armazemDados.reservas.find(r => r.orderNum === orderNum && r.matId === mat.id);
+      const resExistente = armazemDados.reservas.find(r => r.orderNum === orderNum && r.matId === mat.id && (r.destino || "Lucas") === "Lucas");
       if (resExistente) {
         resExistente.qtdAChegar = Math.round(((Number(resExistente.qtdAChegar) || 0) + qty) * 100) / 100;
         if (dataPrev) resExistente.dataPrevistaChegada = dataPrev;
@@ -6628,13 +6754,13 @@
 
       matArm.fisico = Math.max(0, Number(linhaMP.stock) || 0);
 
-      const encNum = String(linhaMP.encomenda || "S/ENC").trim().toUpperCase();
+      const encNum = String(linhaMP.encomenda || "S/ENC").trim().toUpperCase() || "S/ENC";
       const qtdNecessaria = Math.max(0, Number(linhaMP.qtdNecessaria) || 0);
       const qtdAEncomendar = Math.max(0, Number(linhaMP.qtdAEncomendar) || 0);
 
-      let resAlvo = armazemDados.reservas.find(r => r.empLineId === linhaMP.id);
+      let resAlvo = armazemDados.reservas.find(r => r.matId === matArm.id && r.orderNum === encNum && (r.destino || "Lucas") === "Lucas");
       if (!resAlvo) {
-        resAlvo = armazemDados.reservas.find(r => r.matId === matArm.id && r.orderNum === encNum);
+        resAlvo = armazemDados.reservas.find(r => r.empLineId === linhaMP.id);
       }
 
       if (qtdNecessaria <= 0 && qtdAEncomendar <= 0) {
@@ -6644,6 +6770,7 @@
       } else if (resAlvo) {
         resAlvo.empLineId = linhaMP.id;
         resAlvo.orderNum = encNum;
+        resAlvo.destino = "Lucas";
         resAlvo.matId = matArm.id;
         resAlvo.matNome = matArm.nome;
         resAlvo.unidade = matArm.unidade || unidadeMat;
