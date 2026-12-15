@@ -1923,11 +1923,11 @@
               Encomenda de Matéria-Prima
             </h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              Usa <strong>Agrupar Mesmo Material</strong> para juntar todas as linhas do mesmo material (mesmo com números de encomenda diferentes) num único pedido. Cada linha vai buscar o <strong>Stock (Físico)</strong> real do <strong>Armazém</strong>.
+              Usa <strong>Agrupar Mesmo Material</strong> para juntar todas as linhas do mesmo material num único pedido e volta a clicar para <strong>Separar por Encomenda</strong>. Cada linha vai buscar o <strong>Stock (Físico)</strong> real do <strong>Armazém</strong>.
             </p>
           </div>
           <div class="no-print flex flex-wrap items-center gap-2">
-            <button type="button" onclick="agruparEncomendasMesmoMaterial()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-xs cursor-pointer">
+            <button type="button" id="btn-agrupar-mp" onclick="alternarAgrupamentoEncomendasMP()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-xs cursor-pointer">
               &#128257; Agrupar Mesmo Material
             </button>
             <button type="button" onclick="imprimirEncomendaMP()" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-extrabold cursor-pointer">
@@ -2360,6 +2360,7 @@
               reservas: Array.isArray(limpo.reservas) ? limpo.reservas : [],
               historicoIduna: Array.isArray(limpo.historicoIduna) ? limpo.historicoIduna : [],
               encomendasMP: Array.isArray(limpo.encomendasMP) ? limpo.encomendasMP : [],
+              encomendasMPOriginais: Array.isArray(limpo.encomendasMPOriginais) ? limpo.encomendasMPOriginais : null,
               updatedAt: ts
             }),
             updatedAt: ts
@@ -5840,12 +5841,26 @@
       reservas: [],
       historicoIduna: [],
       encomendasMP: [],
+      encomendasMPOriginais: null,
       updatedAt: 0
     };
     window._armazemAtual = armazemDados;
     let armazemSubvistaAtual = "material";
     let armazemFiltroDestino = "todos";
     let baixaModalOrderNumAtual = null;
+    let modoAgrupadoMP = false;
+
+    function atualizarBotaoAgruparMP() {
+      const btn = document.getElementById("btn-agrupar-mp");
+      if (!btn) return;
+      if (modoAgrupadoMP) {
+        btn.innerHTML = "&#8634; Separar por Encomenda";
+        btn.className = "px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold shadow-xs cursor-pointer";
+      } else {
+        btn.innerHTML = "&#128257; Agrupar Mesmo Material";
+        btn.className = "px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-xs cursor-pointer";
+      }
+    }
 
     function obterDataHojeInput() {
       const d = new Date();
@@ -6084,6 +6099,7 @@
         reservas: reservasLimpas,
         historicoIduna: Array.from(histMap.values()),
         encomendasMP: Array.from(empMap.values()),
+        encomendasMPOriginais: Array.isArray(src.encomendasMPOriginais) ? src.encomendasMPOriginais : null,
         updatedAt: Number(src.updatedAt) || Date.now()
       };
 
@@ -6105,6 +6121,8 @@
         if (raw && Array.isArray(raw.materiais)) {
           armazemDados = normalizarEstadoArmazem(raw);
           const houveLimpeza = aplicarLimpezaSolicitadaC187(armazemDados);
+          modoAgrupadoMP = Array.isArray(armazemDados.encomendasMPOriginais) && armazemDados.encomendasMPOriginais.length > 0;
+          atualizarBotaoAgruparMP();
           window._armazemAtual = armazemDados;
           if (houveLimpeza) {
             try {
@@ -6122,8 +6140,11 @@
         reservas: [],
         historicoIduna: [],
         encomendasMP: [],
+        encomendasMPOriginais: null,
         updatedAt: 0
       };
+      modoAgrupadoMP = false;
+      atualizarBotaoAgruparMP();
       window._armazemAtual = armazemDados;
       salvarArmazem(true);
     }
@@ -6157,6 +6178,8 @@
 
       if (tsRem > tsLoc || (tsRem === 0 && tsLoc === 0 && Array.isArray(remNormalizado.materiais))) {
         armazemDados = remNormalizado;
+        modoAgrupadoMP = Array.isArray(armazemDados.encomendasMPOriginais) && armazemDados.encomendasMPOriginais.length > 0;
+        atualizarBotaoAgruparMP();
         window._armazemAtual = armazemDados;
         try {
           localStorage.setItem(STORAGE_KEY_ARMAZEM, JSON.stringify(armazemDados));
@@ -7629,6 +7652,10 @@
         return;
       }
 
+      if (modoAgrupadoMP) {
+        alternarAgrupamentoEncomendasMP();
+      }
+
       if (!Array.isArray(armazemDados.encomendasMP)) {
         armazemDados.encomendasMP = [];
       }
@@ -7674,9 +7701,32 @@
       mudarSeparador("tab-encomenda-mp");
     }
 
-    function agruparEncomendasMesmoMaterial() {
-      const lista = Array.isArray(armazemDados.encomendasMP) ? armazemDados.encomendasMP : [];
-      if (lista.length <= 1) {
+    function alternarAgrupamentoEncomendasMP() {
+      const listaAtual = Array.isArray(armazemDados.encomendasMP) ? armazemDados.encomendasMP : [];
+
+      if (modoAgrupadoMP) {
+        const originais = Array.isArray(armazemDados.encomendasMPOriginais) ? armazemDados.encomendasMPOriginais : [];
+        if (originais.length > 0) {
+          armazemDados.encomendasMP = originais.map(orig => {
+            const matArm = (orig.matArmId && armazemDados.materiais.find(m => m.id === orig.matArmId)) ||
+              encontrarMaterialArmazemPorEncomendaMP(orig.code || "", "", orig.material || "");
+            const stkReal = matArm ? (Number(matArm.fisico) || 0) : (Number(orig.stock) || 0);
+            const nec = Math.max(0, Number(orig.qtdNecessaria ?? orig.quantidade) || 0);
+            const qtdEnc = orig.encomendarManual
+              ? Math.max(0, Number(orig.qtdAEncomendar) || 0)
+              : Math.max(0, Math.round((nec - stkReal) * 100) / 100);
+            return { ...orig, stock: stkReal, qtdAEncomendar: qtdEnc };
+          });
+        }
+        armazemDados.encomendasMPOriginais = null;
+        modoAgrupadoMP = false;
+        atualizarBotaoAgruparMP();
+        salvarArmazem();
+        mostrarToast("Linhas separadas novamente por encomenda!");
+        return;
+      }
+
+      if (listaAtual.length <= 1) {
         mostrarToast("Não existem linhas suficientes para agrupar.");
         return;
       }
@@ -7684,7 +7734,7 @@
       const grupos = new Map();
       let houveAgrupamento = false;
 
-      lista.forEach(item => {
+      listaAtual.forEach(item => {
         const chaveMat = `${String(item.material || "").trim().toLowerCase()}__${String(item.referencia || "").trim().toUpperCase()}`;
         const nec = Math.max(0, Number(item.qtdNecessaria ?? item.quantidade) || 0);
         const encList = String(item.encomenda || "S/ENC")
@@ -7701,14 +7751,12 @@
             ...item,
             qtdNecessaria: nec,
             stock: stkReal,
-            encomendasSet: new Set(encList),
-            qtdAEncomendarSoma: Math.max(0, Number(item.qtdAEncomendar) || 0)
+            encomendasSet: new Set(encList)
           });
         } else {
           houveAgrupamento = true;
           const g = grupos.get(chaveMat);
           g.qtdNecessaria = Math.round((g.qtdNecessaria + nec) * 100) / 100;
-          g.qtdAEncomendarSoma = Math.round((g.qtdAEncomendarSoma + (Math.max(0, Number(item.qtdAEncomendar) || 0))) * 100) / 100;
           encList.forEach(e => g.encomendasSet.add(e));
         }
       });
@@ -7718,10 +7766,12 @@
         return;
       }
 
+      armazemDados.encomendasMPOriginais = JSON.parse(JSON.stringify(listaAtual));
+
       const agrupadas = Array.from(grupos.values()).map(g => {
         const encomendasUnidas = Array.from(g.encomendasSet).join(", ") || "S/ENC";
         const qtdEncFinal = Math.max(0, Math.round((g.qtdNecessaria - g.stock) * 100) / 100);
-        const { encomendasSet, qtdAEncomendarSoma, ...limpo } = g;
+        const { encomendasSet, ...limpo } = g;
         return {
           ...limpo,
           encomenda: encomendasUnidas,
@@ -7732,8 +7782,10 @@
       });
 
       armazemDados.encomendasMP = agrupadas;
+      modoAgrupadoMP = true;
+      atualizarBotaoAgruparMP();
       salvarArmazem();
-      mostrarToast(`Materiais iguais agrupados (${lista.length} linhas -> ${agrupadas.length} linha(s))!`);
+      mostrarToast(`Agrupado (${listaAtual.length} linhas -> ${agrupadas.length} material(ais)). Clica de novo para separar.`);
     }
 
     function sugerirQtdEncomendarForm() {
@@ -7866,6 +7918,10 @@
         mostrarToast("Indica o número da encomenda.");
         if (encEl) encEl.focus();
         return;
+      }
+
+      if (modoAgrupadoMP) {
+        alternarAgrupamentoEncomendasMP();
       }
 
       if (!Array.isArray(armazemDados.encomendasMP)) {
@@ -8047,6 +8103,10 @@
         return;
       }
 
+      if (modoAgrupadoMP) {
+        alternarAgrupamentoEncomendasMP();
+      }
+
       if (itemCat && itemCat.refSage !== referencia) {
         itemCat.refSage = referencia;
         guardarLocalStorageCatalogoSeguro();
@@ -8110,20 +8170,32 @@
         linha.referencia = String(valor || "").trim().toUpperCase();
       }
 
-      sincronizarLinhaEncomendaMPComArmazem(linha, false);
+      if (!modoAgrupadoMP) {
+        sincronizarLinhaEncomendaMPComArmazem(linha, false);
+      }
       salvarArmazem();
-      mostrarToast("Valores atualizados e sincronizados com o Armazém!");
+      mostrarToast("Valores atualizados!");
     }
 
     function removerEncomendaMP(id) {
       if (!Array.isArray(armazemDados.encomendasMP)) return;
+      const linhaAlvo = armazemDados.encomendasMP.find(item => item.id === id);
       armazemDados.encomendasMP = armazemDados.encomendasMP.filter(item => item.id !== id);
+      if (modoAgrupadoMP && Array.isArray(armazemDados.encomendasMPOriginais) && linhaAlvo) {
+        const chaveMat = `${String(linhaAlvo.material || "").trim().toLowerCase()}__${String(linhaAlvo.referencia || "").trim().toUpperCase()}`;
+        armazemDados.encomendasMPOriginais = armazemDados.encomendasMPOriginais.filter(orig =>
+          `${String(orig.material || "").trim().toLowerCase()}__${String(orig.referencia || "").trim().toUpperCase()}` !== chaveMat
+        );
+      }
       salvarArmazem();
       mostrarToast("Linha removida da lista de encomenda (reservas e stock no Armazém mantidos).");
     }
 
     function limparListaEncomendaMP() {
       armazemDados.encomendasMP = [];
+      armazemDados.encomendasMPOriginais = null;
+      modoAgrupadoMP = false;
+      atualizarBotaoAgruparMP();
       salvarArmazem();
       mostrarToast("Lista de encomendas limpa! O Armazém mantém todas as reservas e chegadas.");
     }
@@ -8287,7 +8359,7 @@
                 type="text"
                 value="${escapeHtml(i.encomenda || "")}"
                 onchange="atualizarCampoLinhaEncomendaMP('${escapeHtml(i.id)}', 'encomenda', this.value)"
-                class="print-qty-input w-24 font-mono font-extrabold uppercase text-blue-900 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs"
+                class="print-qty-input w-28 font-mono font-extrabold uppercase text-blue-900 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs"
               >
             </td>
             <td class="no-print py-2.5 px-3 text-right">
