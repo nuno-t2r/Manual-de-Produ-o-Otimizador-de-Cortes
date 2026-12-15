@@ -547,6 +547,25 @@
         </div>
       </div>
 
+      <!-- MÚLTIPLOS MATERIAIS / CAMADAS DO PAINEL (EX: HPL TOPO + MIOLO + FUNDO/HPL) -->
+      <div id="opt-layers-panel" class="no-print bg-white rounded-2xl shadow-xs border border-slate-200 p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <span class="w-2.5 h-6 bg-indigo-600 rounded-full inline-block"></span>
+              Materiais Ativos &amp; Placas-Mãe (Painel Composto / Duas Faces)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Configura os vários materiais (ex.: <strong>HPL</strong> em cima, <strong>Aglomerado / MDF</strong> no meio e <strong>HPL / Contraface</strong> em baixo) com as respetivas placas-mãe. A <strong>orla</strong> conta apenas no material assinalado como <strong>Orla</strong> (normalmente o HPL).
+            </p>
+          </div>
+          <button type="button" onclick="sincronizarCamadaAtivaComFormulario()" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-xs font-bold cursor-pointer">
+            &#8635; Aplicar Dados do Formulário na Camada
+          </button>
+        </div>
+        <div id="opt-layers-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-3"></div>
+      </div>
+
       <!-- SECÇÃO 1 & 2: MATERIAL / CATÁLOGO + SERRA, LIMPEZA E ORLADORA -->
       <div class="no-print grid grid-cols-1 lg:grid-cols-12 gap-5">
         <!-- Secção 1: Material & Placa-Mãe (7 colunas) -->
@@ -747,6 +766,7 @@
           <div class="p-3 bg-slate-900 text-slate-200 rounded-xl text-[11px] leading-relaxed space-y-1">
             <p class="font-bold text-blue-400">Regras Ativas no Cálculo:</p>
             <p>&#8226; <strong>Altura Orla Automática:</strong> 19mm &rarr; 23mm | 25mm &rarr; 30mm | 50mm &rarr; 60mm.</p>
+            <p>&#8226; <strong>Orla Única (HPL):</strong> Mesmo com várias camadas ou HPL 2 faces, a orla conta só uma vez no material de orla.</p>
             <p>&#8226; <strong>Limpeza Placa-Mãe:</strong> Tira <strong><span id="lbl-trim-info">10</span> mm</strong> nos 4 bordos antes de encaixar.</p>
             <p>&#8226; <strong>HPL Reta:</strong> +5 mm &nbsp;|&nbsp; <strong>HPL Redonda:</strong> <strong>+15 mm (+10 + 5 mm)</strong>.</p>
             <p>&#8226; <strong>Melamina / MDF / Linóleo / Aglom. / CF:</strong> +0 mm (reta) &nbsp;|&nbsp; +10 mm (redonda).</p>
@@ -954,7 +974,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
             <h3 class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
               <span class="w-2 h-5 bg-rose-600 rounded-full inline-block"></span>
-              Cálculo Automático de Orlas desta Otimização
+              Cálculo Automático de Orlas desta Otimização (Contagem Única)
             </h3>
             <span class="text-[11px] text-slate-500">Altura automática (&gt; espessura peça) &times; Espessura orla &bull; <code class="font-mono bg-slate-100 px-1.5 py-0.5 rounded">(Comp. Orlado + Larg. Orlada + 200 mm) &times; Qtd</code></span>
           </div>
@@ -2150,7 +2170,7 @@
             <tbody id="emp-tbody" class="divide-y divide-slate-200">
               <tr>
                 <td colspan="8" class="py-8 px-4 text-center text-slate-500 text-xs sm:text-sm">
-                  Ainda não existem encomendas de matéria-prima registadas. Otimiza um material ou adiciona acima.
+                  Ainda não existem encomendas de matéria-prima registadas. Otimiza um material e clica em <strong>Enviar p/ Encomenda de MP &amp; Armazém</strong>, ou adiciona acima.
                 </td>
               </tr>
             </tbody>
@@ -3382,12 +3402,74 @@
     }
 
     // =================================================================
-    // ESPESSURA DA PLACA-MÃE, PEÇA & ALTURA AUTOMÁTICA DA ORLA
+    // MÚLTIPLOS MATERIAIS / CAMADAS DO PAINEL + ESPESSURA & ORLA ÚNICA
     // =================================================================
+    let camadasPainel = [
+      {
+        id: "camada_hpl",
+        nomeCamada: "HPL / Face",
+        ativa: true,
+        temOrla: true,
+        code: "",
+        refSage: "",
+        desc: "",
+        material: "HPL",
+        l: 3050,
+        w: 1300,
+        t: 0.8,
+        grain: "sem"
+      },
+      {
+        id: "camada_miolo",
+        nomeCamada: "Miolo (Aglom./MDF)",
+        ativa: false,
+        temOrla: false,
+        code: "",
+        refSage: "",
+        desc: "",
+        material: "Aglomerado",
+        l: 2850,
+        w: 2100,
+        t: 19,
+        grain: "sem"
+      },
+      {
+        id: "camada_fundo",
+        nomeCamada: "Fundo / 2.ª Face",
+        ativa: false,
+        temOrla: false,
+        code: "",
+        refSage: "",
+        desc: "",
+        material: "Contraface",
+        l: 3050,
+        w: 1300,
+        t: 0.8,
+        grain: "sem"
+      }
+    ];
+    let camadaSelecionadaId = "camada_hpl";
+
+    function obterCamadaAtivaEdicao() {
+      return camadasPainel.find(c => c.id === camadaSelecionadaId) || camadasPainel[0];
+    }
+
+    function obterCamadaPrincipalParaCorte() {
+      return camadasPainel.find(c => c.ativa) || camadasPainel[0];
+    }
+
+    function obterCamadaDeOrla() {
+      const marcadas = camadasPainel.filter(c => c.ativa && c.temOrla);
+      if (marcadas.length > 0) return marcadas[0];
+      return camadasPainel.find(c => c.ativa) || camadasPainel[0];
+    }
+
     function obterEspessuraPlacaMae() {
+      const camada = obterCamadaPrincipalParaCorte();
       const inp = document.getElementById("opt-sheet-t");
-      const val = inp ? parseFloat(inp.value) : NaN;
-      return (val && val > 0) ? val : 19;
+      const valInp = inp ? parseFloat(inp.value) : NaN;
+      if (camada && Number(camada.t) > 0) return Number(camada.t);
+      return (valInp && valInp > 0) ? valInp : 19;
     }
 
     function obterEspessuraPecaAtual() {
@@ -3397,12 +3479,226 @@
       return obterEspessuraPlacaMae();
     }
 
+    function sincronizarCamadaAtivaComFormulario() {
+      const camada = obterCamadaAtivaEdicao();
+      if (!camada) return;
+      camada.code = (document.getElementById("opt-ref-code").value || "").trim().toUpperCase();
+      camada.refSage = (document.getElementById("opt-ref-sage").value || "").trim().toUpperCase();
+      camada.desc = (document.getElementById("opt-ref-desc").value || "").trim();
+      camada.material = document.getElementById("opt-mat-type").value;
+      camada.l = parseFloat(document.getElementById("opt-sheet-l").value) || 2850;
+      camada.w = parseFloat(document.getElementById("opt-sheet-w").value) || 2100;
+      camada.t = parseFloat(document.getElementById("opt-sheet-t").value) || 19;
+      camada.grain = document.getElementById("opt-grain-select").value;
+      renderizarPainelCamadas();
+      executarOtimizacao(false);
+    }
+
+    function selecionarCamadaParaFormulario(camadaId) {
+      camadaSelecionadaId = camadaId;
+      const camada = obterCamadaAtivaEdicao();
+      if (!camada) return;
+      document.getElementById("opt-ref-code").value = camada.code || "";
+      document.getElementById("opt-ref-sage").value = camada.refSage || "";
+      document.getElementById("opt-ref-desc").value = camada.desc || "";
+      document.getElementById("opt-mat-type").value = camada.material || "Melamina";
+      document.getElementById("opt-sheet-l").value = camada.l || 2850;
+      document.getElementById("opt-sheet-w").value = camada.w || 2100;
+      document.getElementById("opt-sheet-t").value = camada.t || 19;
+      const pieceInp = document.getElementById("piece-thick");
+      if (pieceInp && !pieceInp.dataset.manual) {
+        pieceInp.value = camada.t || 19;
+      }
+      document.getElementById("opt-grain-select").value = camada.grain || "sem";
+      renderizarPainelCamadas();
+      aoMudarMaterial();
+    }
+
+    function alternarAtivaCamada(camadaId) {
+      const camada = camadasPainel.find(c => c.id === camadaId);
+      if (!camada) return;
+      const ativasCount = camadasPainel.filter(c => c.ativa).length;
+      if (camada.ativa && ativasCount <= 1) {
+        mostrarToast("Tem de existir pelo menos 1 material ativo.");
+        renderizarPainelCamadas();
+        return;
+      }
+      camada.ativa = !camada.ativa;
+      if (!camada.ativa && camada.temOrla) {
+        camada.temOrla = false;
+        const outraAtiva = camadasPainel.find(c => c.ativa);
+        if (outraAtiva) outraAtiva.temOrla = true;
+      }
+      if (!camada.ativa && camadaSelecionadaId === camadaId) {
+        const primeiraAtiva = camadasPainel.find(c => c.ativa);
+        if (primeiraAtiva) selecionarCamadaParaFormulario(primeiraAtiva.id);
+      }
+      renderizarPainelCamadas();
+      executarOtimizacao(false);
+    }
+
+    function definirCamadaDeOrla(camadaId) {
+      camadasPainel.forEach(c => {
+        c.temOrla = (c.id === camadaId && c.ativa);
+      });
+      renderizarPainelCamadas();
+      executarOtimizacao(false);
+      mostrarToast("Orla atribuída a apenas 1 material (sem duplicação).");
+    }
+
+    function atualizarCampoCamada(camadaId, campo, valor) {
+      const camada = camadasPainel.find(c => c.id === camadaId);
+      if (!camada) return;
+      if (campo === "l" || campo === "w" || campo === "t") {
+        camada[campo] = Math.max(0.1, parseFloat(valor) || 1);
+      } else if (campo === "code" || campo === "refSage") {
+        camada[campo] = String(valor || "").trim().toUpperCase();
+      } else {
+        camada[campo] = valor;
+      }
+      if (camadaSelecionadaId === camadaId) {
+        if (campo === "l") document.getElementById("opt-sheet-l").value = camada.l;
+        if (campo === "w") document.getElementById("opt-sheet-w").value = camada.w;
+        if (campo === "t") document.getElementById("opt-sheet-t").value = camada.t;
+        if (campo === "code") document.getElementById("opt-ref-code").value = camada.code;
+        if (campo === "refSage") document.getElementById("opt-ref-sage").value = camada.refSage;
+        if (campo === "material") document.getElementById("opt-mat-type").value = camada.material;
+        if (campo === "grain") document.getElementById("opt-grain-select").value = camada.grain;
+      }
+      renderizarPainelCamadas();
+      executarOtimizacao(false);
+    }
+
+    function renderizarPainelCamadas() {
+      const grid = document.getElementById("opt-layers-grid");
+      if (!grid) return;
+
+      grid.innerHTML = camadasPainel.map((c, idx) => {
+        const isSel = c.id === camadaSelecionadaId;
+        const borderClass = !c.ativa
+          ? "border-slate-200 bg-slate-50/70 opacity-75"
+          : (isSel ? "border-indigo-500 ring-2 ring-indigo-100 bg-white" : "border-slate-300 bg-white");
+
+        return `
+          <div class="rounded-xl border-2 p-3 space-y-2.5 transition ${borderClass}">
+            <div class="flex items-center justify-between gap-2">
+              <label class="flex items-center gap-2 text-xs font-black text-slate-900 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  ${c.ativa ? "checked" : ""}
+                  onchange="alternarAtivaCamada('${c.id}')"
+                  class="w-4 h-4 accent-indigo-600 cursor-pointer"
+                >
+                <span>${idx + 1}. ${escapeHtml(c.nomeCamada)}</span>
+              </label>
+              <button
+                type="button"
+                onclick="selecionarCamadaParaFormulario('${c.id}')"
+                class="px-2 py-0.5 rounded text-[10px] font-extrabold cursor-pointer ${isSel ? "bg-indigo-600 text-white" : "bg-slate-100 hover:bg-slate-200 text-slate-700"}"
+              >
+                ${isSel ? "A editar" : "Editar"}
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Tipo</label>
+                <select
+                  onchange="atualizarCampoCamada('${c.id}', 'material', this.value)"
+                  class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold"
+                >
+                  <option value="HPL" ${c.material === "HPL" ? "selected" : ""}>HPL</option>
+                  <option value="Aglomerado" ${c.material === "Aglomerado" ? "selected" : ""}>Aglomerado</option>
+                  <option value="MDF" ${c.material === "MDF" ? "selected" : ""}>MDF</option>
+                  <option value="Contraface" ${c.material === "Contraface" ? "selected" : ""}>Contraface</option>
+                  <option value="Melamina" ${c.material === "Melamina" ? "selected" : ""}>Melamina</option>
+                  <option value="Linoleo" ${c.material === "Linoleo" ? "selected" : ""}>Linóleo</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Código Material</label>
+                <input
+                  type="text"
+                  value="${escapeHtml(c.code || "")}"
+                  placeholder="Ex: B111, L121"
+                  onchange="atualizarCampoCamada('${c.id}', 'code', this.value)"
+                  class="w-full font-mono font-extrabold uppercase bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-xs"
+                >
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Placa C</label>
+                <input
+                  type="number"
+                  value="${c.l}"
+                  min="100"
+                  onchange="atualizarCampoCamada('${c.id}', 'l', this.value)"
+                  class="w-full font-mono font-bold bg-slate-50 border border-slate-300 rounded-lg px-1.5 py-1 text-xs"
+                >
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Placa L</label>
+                <input
+                  type="number"
+                  value="${c.w}"
+                  min="100"
+                  onchange="atualizarCampoCamada('${c.id}', 'w', this.value)"
+                  class="w-full font-mono font-bold bg-slate-50 border border-slate-300 rounded-lg px-1.5 py-1 text-xs"
+                >
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-amber-900 mb-0.5">Esp. (mm)</label>
+                <input
+                  type="number"
+                  value="${c.t}"
+                  min="0.2"
+                  max="150"
+                  step="any"
+                  onchange="atualizarCampoCamada('${c.id}', 't', this.value)"
+                  class="w-full font-mono font-extrabold bg-amber-50 border border-amber-300 rounded-lg px-1.5 py-1 text-xs"
+                >
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+              <label class="flex items-center gap-1.5 font-extrabold ${c.temOrla ? "text-rose-700" : "text-slate-600"} cursor-pointer select-none">
+                <input
+                  type="radio"
+                  name="camada-orla-unica"
+                  ${c.temOrla && c.ativa ? "checked" : ""}
+                  ${!c.ativa ? "disabled" : ""}
+                  onchange="definirCamadaDeOrla('${c.id}')"
+                  class="accent-rose-600 cursor-pointer"
+                >
+                <span>Orla (única)</span>
+              </label>
+              <select
+                onchange="atualizarCampoCamada('${c.id}', 'grain', this.value)"
+                class="bg-slate-50 border border-slate-200 rounded-lg px-1.5 py-0.5 text-[10px] font-bold text-slate-700"
+              >
+                <option value="sem" ${c.grain === "sem" ? "selected" : ""}>Sem Veio</option>
+                <option value="com" ${c.grain === "com" ? "selected" : ""}>Com Veio</option>
+              </select>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
     function aoMudarEspessuraPlacaMae() {
       const sheetT = obterEspessuraPlacaMae();
+      const camada = obterCamadaAtivaEdicao();
+      const inpT = document.getElementById("opt-sheet-t");
+      if (camada && inpT) {
+        camada.t = Math.max(0.2, parseFloat(inpT.value) || 19);
+      }
       const pieceInp = document.getElementById("piece-thick");
       if (pieceInp && (!pieceInp.dataset.manual || pieceInp.value === "")) {
         pieceInp.value = sheetT;
       }
+      renderizarPainelCamadas();
       atualizarPreviewPeca();
       executarOtimizacao(false);
     }
@@ -3424,16 +3720,25 @@
       const sheetWEl = document.getElementById("opt-sheet-w");
       const sheetTEl = document.getElementById("opt-sheet-t");
       const pieceTEl = document.getElementById("piece-thick");
+      const camada = obterCamadaAtivaEdicao();
 
-      if (sheetLEl && !isNaN(c) && c > 0) sheetLEl.value = c;
-      if (sheetWEl && !isNaN(l) && l > 0) sheetWEl.value = l;
+      if (sheetLEl && !isNaN(c) && c > 0) {
+        sheetLEl.value = c;
+        if (camada) camada.l = c;
+      }
+      if (sheetWEl && !isNaN(l) && l > 0) {
+        sheetWEl.value = l;
+        if (camada) camada.w = l;
+      }
       if (sheetTEl && !isNaN(esp) && esp > 0) {
         sheetTEl.value = esp;
+        if (camada) camada.t = esp;
         if (pieceTEl && !pieceTEl.dataset.manual) {
           pieceTEl.value = esp;
         }
       }
 
+      renderizarPainelCamadas();
       atualizarPreviewPeca();
       executarOtimizacao(false);
     }
@@ -3753,6 +4058,18 @@
         pieceInp.value = espPlaca;
       }
       document.getElementById("opt-grain-select").value = encontrada.grain || "sem";
+      const camada = obterCamadaAtivaEdicao();
+      if (camada) {
+        camada.code = encontrada.code;
+        camada.refSage = encontrada.refSage || "";
+        camada.desc = encontrada.desc || "";
+        camada.material = encontrada.material || "Melamina";
+        camada.l = encontrada.l || 2850;
+        camada.w = encontrada.w || 2100;
+        camada.t = espPlaca;
+        camada.grain = encontrada.grain || "sem";
+        renderizarPainelCamadas();
+      }
       atualizarPreviewFotoMaterial(encontrada.photo || "");
       const btnDel = document.getElementById("btn-del-ref");
       if (btnDel) btnDel.classList.remove("hidden");
@@ -3834,7 +4151,7 @@
       const material = document.getElementById("opt-mat-type").value;
       const l = parseFloat(document.getElementById("opt-sheet-l").value) || 2850;
       const w = parseFloat(document.getElementById("opt-sheet-w").value) || 2100;
-      const t = obterEspessuraPlacaMae();
+      const t = parseFloat(document.getElementById("opt-sheet-t").value) || 19;
       const grain = document.getElementById("opt-grain-select").value;
       const docId = normalizarChaveCatalogo(code, material);
 
@@ -3923,16 +4240,29 @@
     function aplicarMedidaChapa(l, w, mat) {
       document.getElementById("opt-sheet-l").value = l;
       document.getElementById("opt-sheet-w").value = w;
+      const camada = obterCamadaAtivaEdicao();
+      if (camada) {
+        camada.l = l;
+        camada.w = w;
+      }
       if (mat) {
         document.getElementById("opt-mat-type").value = mat;
+        if (camada) camada.material = mat;
+        renderizarPainelCamadas();
         aoMudarMaterialSelector();
       } else {
+        renderizarPainelCamadas();
         executarOtimizacao(false);
       }
     }
 
     function aoMudarMaterial() {
       const mat = document.getElementById("opt-mat-type").value;
+      const camada = obterCamadaAtivaEdicao();
+      if (camada) {
+        camada.material = mat;
+        renderizarPainelCamadas();
+      }
       const banner = document.getElementById("opt-machine-banner");
       const bannerText = document.getElementById("opt-machine-banner-text");
 
@@ -3988,8 +4318,7 @@
       atualizarPreviewPeca();
     }
 
-    function calcularDimensaoCorte(finalL, finalW, shape, edgeThick, edgeSides) {
-      const mat = document.getElementById("opt-mat-type").value;
+    function calcularDimensaoCorteParaMaterial(finalL, finalW, shape, edgeThick, edgeSides, matTipo, contaOrlaNestaCamada) {
       const premiller = parseFloat(document.getElementById("opt-premiller").value) || 0;
       const skipThin = document.getElementById("opt-skip-thin-premiller").checked;
 
@@ -3997,7 +4326,7 @@
       let folgaMatW = 0;
       let notas = [];
 
-      if (mat === "HPL" || mat === "Contraface") {
+      if (matTipo === "HPL" || matTipo === "Contraface") {
         if (shape === "Redonda") {
           folgaMatL += 15;
           folgaMatW += 15;
@@ -4019,7 +4348,7 @@
       let compOrlaW = 0;
       const contagem = obterContagemLadosOrlados(edgeSides);
 
-      if (edgeThick > 0 && (contagem.c > 0 || contagem.l > 0)) {
+      if (contaOrlaNestaCamada && edgeThick > 0 && (contagem.c > 0 || contagem.l > 0)) {
         const aplicarPremiller = !(edgeThick <= 0.4 && skipThin);
         if (aplicarPremiller && premiller > edgeThick) {
           const diffPorLado = Math.round((premiller - edgeThick) * 10) / 10;
@@ -4045,6 +4374,13 @@
       };
     }
 
+    function calcularDimensaoCorte(finalL, finalW, shape, edgeThick, edgeSides) {
+      const mat = document.getElementById("opt-mat-type").value;
+      const camadaEd = obterCamadaAtivaEdicao();
+      const contaOrla = camadaEd ? Boolean(camadaEd.temOrla && camadaEd.ativa) : true;
+      return calcularDimensaoCorteParaMaterial(finalL, finalW, shape, edgeThick, edgeSides, mat, contaOrla);
+    }
+
     function atualizarPreviewPeca() {
       const finalL = parseFloat(document.getElementById("piece-l").value);
       const finalW = parseFloat(document.getElementById("piece-w").value);
@@ -4060,7 +4396,7 @@
       if (!finalL || !finalW || finalL <= 0 || finalW <= 0) {
         dimEl.textContent = "-- × -- mm";
         const infoOrlaSemMedida = (edgeThick > 0 && (contagem.c > 0 || contagem.l > 0))
-          ? ` • Orla: ${formatarMedidaOrla(pieceThick, edgeThick)} (Esp. peça: ${pieceThick} mm)`
+          ? ` • Orla (1x): ${formatarMedidaOrla(pieceThick, edgeThick)} (Esp. peça: ${pieceThick} mm)`
           : ` • Esp. peça: ${pieceThick} mm`;
         noteEl.textContent = "Insere comprimento e largura para pré-visualizar" + infoOrlaSemMedida;
         return;
@@ -4069,7 +4405,7 @@
       const res = calcularDimensaoCorte(finalL, finalW, shape, edgeThick, edgeSides);
       dimEl.textContent = `${res.cutL} × ${res.cutW} mm`;
       const extraOrla = (edgeThick > 0 && (contagem.c > 0 || contagem.l > 0))
-        ? ` • Orla: ${formatarMedidaOrla(pieceThick, edgeThick)}`
+        ? ` • Orla (1x): ${formatarMedidaOrla(pieceThick, edgeThick)}`
         : ` • Esp. peça: ${pieceThick} mm`;
       noteEl.textContent = res.notasTexto + extraOrla;
     }
@@ -4300,7 +4636,7 @@
         const espPeca = p.pieceThick || obterEspessuraPlacaMae();
         const temOrla = p.edgeThick > 0 && (p.edgeC > 0 || p.edgeL > 0);
         const orlaBadge = temOrla
-          ? `<span class="inline-block px-2 py-0.5 rounded bg-rose-100 text-rose-900 font-bold text-[10px]">Orla ${formatarMedidaOrla(espPeca, p.edgeThick)} (${obterTextoLadosOrlados(p.edgeSides)})</span>`
+          ? `<span class="inline-block px-2 py-0.5 rounded bg-rose-100 text-rose-900 font-bold text-[10px]">Orla (1x) ${formatarMedidaOrla(espPeca, p.edgeThick)} (${obterTextoLadosOrlados(p.edgeSides)})</span>`
           : `<span class="text-slate-400 text-[11px]">Sem orla</span>`;
 
         return `
@@ -4531,73 +4867,15 @@
       return { placas, naoCouberam, scoreGlobalRetalhos };
     }
 
-    function executarOtimizacao(mostrarFeedback) {
-      const sheetL = parseFloat(document.getElementById("opt-sheet-l").value) || 2850;
-      const sheetW = parseFloat(document.getElementById("opt-sheet-w").value) || 2100;
-      const sheetT = obterEspessuraPlacaMae();
-      const kerf = parseFloat(document.getElementById("opt-kerf").value) || 0;
-      const trimMargin = parseFloat(document.getElementById("opt-trim-margin").value) || 0;
-      const grain = document.getElementById("opt-grain-select").value;
-      const allowRotate = grain === "sem";
-
-      const trimInfoEl = document.getElementById("lbl-trim-info");
-      if (trimInfoEl) trimInfoEl.textContent = trimMargin;
-
+    function otimizarParaPlaca(sheetL, sheetW, kerf, trimMargin, allowRotate, pecasExpandidas) {
       const usableW = Math.max(10, sheetL - (2 * trimMargin));
       const usableH = Math.max(10, sheetW - (2 * trimMargin));
 
-      document.getElementById("kpi-sheet-dim").textContent = `${sheetL} × ${sheetW} × ${sheetT} mm (Útil: ${usableW}×${usableH})`;
-      document.getElementById("kpi-grain-status").textContent = allowRotate ? "Sem veio (rotação 90° ativa)" : "Com veio (sentido fixo)";
-      document.getElementById("leg-sheet-size").textContent = `${sheetL}×${sheetW}`;
-      document.getElementById("leg-trim-size").textContent = `${trimMargin} mm`;
-      document.getElementById("leg-kerf-size").textContent = `${kerf} mm`;
-
-      atualizarResumoOrlasAutomatico();
-
-      const container = document.getElementById("sheets-visual-container");
-      const legendBar = document.getElementById("visual-legend-bar");
-      const syncBar = document.getElementById("opt-mp-sync-bar");
-
-      if (pecasLista.length === 0) {
-        ultimaOtimizacaoResumo = null;
-        document.getElementById("kpi-sheets").textContent = "0";
-        document.getElementById("kpi-pieces").textContent = "0";
-        document.getElementById("kpi-yield").textContent = "0%";
-        document.getElementById("kpi-waste").textContent = "Desperdício: 0%";
-        document.getElementById("kpi-best-remnant").textContent = "-- × -- mm";
-        document.getElementById("kpi-best-remnant-sub").textContent = "Maximiza largura + comprimento";
-        legendBar.classList.add("hidden");
-        if (syncBar) syncBar.classList.add("hidden");
-        container.innerHTML = `
-          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500 text-sm">
-            Adiciona as medidas acima (ou cola do Excel) para calcular o número de placas inteiras necessárias, o retalho aproveitável e os metros de orla.
-          </div>
-        `;
-        return;
-      }
-
-      const itensExpandidos = [];
-      pecasLista.forEach((p, groupIdx) => {
-        for (let i = 0; i < p.qty; i++) {
-          itensExpandidos.push({
-            groupIdx,
-            label: p.label,
-            finalL: p.finalL,
-            finalW: p.finalW,
-            pieceThick: p.pieceThick || sheetT,
-            w: p.cutL,
-            h: p.cutW,
-            edgeThick: p.edgeThick,
-            edgeSides: p.edgeSides
-          });
-        }
-      });
-
       const ordenacoes = [
-        [...itensExpandidos].sort((a, b) => (b.w * b.h) - (a.w * a.h)),
-        [...itensExpandidos].sort((a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || (b.w * b.h) - (a.w * a.h)),
-        [...itensExpandidos].sort((a, b) => b.h - a.h || b.w - a.w),
-        [...itensExpandidos].sort((a, b) => b.w - a.w || b.h - a.h)
+        [...pecasExpandidas].sort((a, b) => (b.w * b.h) - (a.w * a.h)),
+        [...pecasExpandidas].sort((a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || (b.w * b.h) - (a.w * a.h)),
+        [...pecasExpandidas].sort((a, b) => b.h - a.h || b.w - a.w),
+        [...pecasExpandidas].sort((a, b) => b.w - a.w || b.h - a.h)
       ];
       const modos = ["top-left", "left-top", "best-short-side"];
 
@@ -4620,7 +4898,7 @@
       }
 
       const { placas, naoCouberam } = melhorResultado;
-      const totalEncaixadas = itensExpandidos.length - naoCouberam.length;
+      const totalEncaixadas = pecasExpandidas.length - naoCouberam.length;
       const areaTotalPlacas = placas.length * (sheetL * sheetW);
       const areaPecas = placas.reduce((acc, pl) => acc + pl.placed.reduce((s, pc) => s + (pc.w * pc.h), 0), 0);
       const aproveitamento = areaTotalPlacas > 0 ? ((areaPecas / areaTotalPlacas) * 100) : 0;
@@ -4633,14 +4911,115 @@
         }
       });
 
-      document.getElementById("kpi-sheets").textContent = placas.length;
-      document.getElementById("kpi-pieces").textContent = `${totalEncaixadas} / ${itensExpandidos.length}`;
-      document.getElementById("kpi-yield").textContent = `${aproveitamento.toFixed(1)}%`;
-      document.getElementById("kpi-waste").textContent = `Desperdício: ${desperdicio.toFixed(1)}%`;
+      return {
+        sheetL,
+        sheetW,
+        usableW,
+        usableH,
+        allowRotate,
+        placas,
+        naoCouberam,
+        totalEncaixadas,
+        aproveitamento,
+        desperdicio,
+        melhorRetalhoGlobal
+      };
+    }
 
-      if (melhorRetalhoGlobal && melhorRetalhoGlobal.w >= 50 && melhorRetalhoGlobal.h >= 50) {
-        const rC = Math.round(melhorRetalhoGlobal.w);
-        const rL = Math.round(melhorRetalhoGlobal.h);
+    function executarOtimizacao(mostrarFeedback) {
+      const kerf = parseFloat(document.getElementById("opt-kerf").value) || 0;
+      const trimMargin = parseFloat(document.getElementById("opt-trim-margin").value) || 0;
+
+      const trimInfoEl = document.getElementById("lbl-trim-info");
+      if (trimInfoEl) trimInfoEl.textContent = trimMargin;
+
+      const camadasAtivas = camadasPainel.filter(c => c.ativa);
+      const camadaOrla = obterCamadaDeOrla();
+      const primCamada = camadasAtivas[0] || { l: 2850, w: 2100, t: 19, grain: "sem", material: "Melamina" };
+
+      document.getElementById("leg-sheet-size").textContent = `${primCamada.l}×${primCamada.w}`;
+      document.getElementById("leg-trim-size").textContent = `${trimMargin} mm`;
+      document.getElementById("leg-kerf-size").textContent = `${kerf} mm`;
+
+      atualizarResumoOrlasAutomatico();
+
+      const container = document.getElementById("sheets-visual-container");
+      const legendBar = document.getElementById("visual-legend-bar");
+      const syncBar = document.getElementById("opt-mp-sync-bar");
+
+      if (pecasLista.length === 0) {
+        ultimaOtimizacaoResumo = null;
+        document.getElementById("kpi-sheets").textContent = "0";
+        document.getElementById("kpi-pieces").textContent = "0";
+        document.getElementById("kpi-yield").textContent = "0%";
+        document.getElementById("kpi-waste").textContent = "Desperdício: 0%";
+        document.getElementById("kpi-best-remnant").textContent = "-- × -- mm";
+        document.getElementById("kpi-best-remnant-sub").textContent = "Maximiza largura + comprimento";
+        document.getElementById("kpi-sheet-dim").textContent = `${primCamada.l} × ${primCamada.w} mm`;
+        document.getElementById("kpi-grain-status").textContent = primCamada.grain === "sem" ? "Sem veio (rotação livre)" : "Com veio (sentido fixo)";
+        legendBar.classList.add("hidden");
+        if (syncBar) syncBar.classList.add("hidden");
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500 text-sm">
+            Adiciona as medidas acima (ou cola do Excel) para calcular o número de placas inteiras necessárias por material, o retalho aproveitável e os metros de orla.
+          </div>
+        `;
+        return;
+      }
+
+      const resultadosPorCamada = camadasAtivas.map(cam => {
+        const sheetL = Number(cam.l) || 2850;
+        const sheetW = Number(cam.w) || 2100;
+        const sheetT = Number(cam.t) || 19;
+        const allowRotate = cam.grain === "sem";
+        const contaOrlaAqui = camadaOrla && camadaOrla.id === cam.id;
+
+        const itensExpandidos = [];
+        pecasLista.forEach((p, groupIdx) => {
+          const calcCam = calcularDimensaoCorteParaMaterial(
+            p.finalL,
+            p.finalW,
+            p.shape,
+            p.edgeThick,
+            p.edgeSides,
+            cam.material,
+            contaOrlaAqui
+          );
+          for (let i = 0; i < p.qty; i++) {
+            itensExpandidos.push({
+              groupIdx,
+              label: p.label,
+              finalL: p.finalL,
+              finalW: p.finalW,
+              pieceThick: sheetT,
+              w: calcCam.cutL,
+              h: calcCam.cutW,
+              edgeThick: contaOrlaAqui ? p.edgeThick : 0,
+              edgeSides: contaOrlaAqui ? p.edgeSides : "nenhum"
+            });
+          }
+        });
+
+        const sim = otimizarParaPlaca(sheetL, sheetW, kerf, trimMargin, allowRotate, itensExpandidos);
+        return { camada: cam, sheetT, sim };
+      });
+
+      const totalPlacasTodas = resultadosPorCamada.reduce((s, r) => s + r.sim.placas.length, 0);
+      const resPrincipal = resultadosPorCamada[0];
+
+      document.getElementById("kpi-sheets").textContent = resultadosPorCamada.length > 1
+        ? `${totalPlacasTodas} (${resultadosPorCamada.map(r => `${r.camada.material}: ${r.sim.placas.length}`).join(" | ")})`
+        : String(resPrincipal.sim.placas.length);
+      document.getElementById("kpi-sheet-dim").textContent = `${resPrincipal.sim.sheetL} × ${resPrincipal.sim.sheetW} × ${resPrincipal.sheetT} mm`;
+      document.getElementById("kpi-pieces").textContent = `${resPrincipal.sim.totalEncaixadas} / ${pecasLista.reduce((a, b) => a + b.qty, 0)}`;
+      document.getElementById("kpi-grain-status").textContent = resPrincipal.sim.allowRotate ? "Sem veio (rotação 90° ativa)" : "Com veio (sentido fixo)";
+      document.getElementById("kpi-yield").textContent = `${resPrincipal.sim.aproveitamento.toFixed(1)}%`;
+      document.getElementById("kpi-waste").textContent = `Desperdício: ${resPrincipal.sim.desperdicio.toFixed(1)}%`;
+
+      const bestRem = resPrincipal.sim.melhorRetalhoGlobal;
+      if (bestRem && bestRem.w >= 50 && bestRem.h >= 50) {
+        const rC = Math.round(bestRem.w);
+        const rL = Math.round(bestRem.h);
         document.getElementById("kpi-best-remnant").textContent = `${rC} × ${rL} mm`;
         document.getElementById("kpi-best-remnant-sub").textContent = `Largura livre máx.: ${Math.min(rC, rL)} mm`;
       } else {
@@ -4649,17 +5028,7 @@
       }
 
       legendBar.classList.remove("hidden");
-
-      prepararResumoOtimizacaoParaEnvio(placas.length);
-
-      let htmlAlertas = "";
-      if (naoCouberam.length > 0) {
-        htmlAlertas = `
-          <div class="bg-rose-50 border-2 border-rose-400 text-rose-950 rounded-2xl p-4 text-xs sm:text-sm font-semibold">
-            &#9888; <strong>Atenção:</strong> ${naoCouberam.length} peça(s) excedem a área útil da placa (${usableW} &times; ${usableH} mm pós-limpeza) e não foram encaixadas.
-          </div>
-        `;
-      }
+      prepararResumoOtimizacaoParaEnvio(resultadosPorCamada);
 
       const coresPecas = [
         { fill: "#e0f2fe", stroke: "#0369a1", text: "#0c4a6e" },
@@ -4670,192 +5039,208 @@
         { fill: "#ffedd5", stroke: "#c2410c", text: "#7c2d12" }
       ];
 
-      const htmlPlacas = placas.map((pl, idx) => {
-        const areaUtilizadaPlaca = pl.placed.reduce((s, pc) => s + (pc.w * pc.h), 0);
-        const pctPlaca = ((areaUtilizadaPlaca / (sheetL * sheetW)) * 100).toFixed(1);
-        const ret = pl.melhorRetalho;
-        const temRetalhoUtil = ret && ret.w >= 100 && ret.h >= 100;
-        const retTexto = temRetalhoUtil
-          ? `${Math.round(ret.w)} × ${Math.round(ret.h)} mm (Largura útil: ${Math.round(Math.min(ret.w, ret.h))} mm)`
-          : "Sem retalho relevante";
+      const htmlGruposCamadas = resultadosPorCamada.map(({ camada, sheetT, sim }) => {
+        const { placas, naoCouberam, sheetL, sheetW, usableW, usableH } = sim;
+        const tituloMat = `${camada.code ? camada.code + " • " : ""}${camada.material} (${camada.nomeCamada})`;
 
-        const svgPecas = pl.placed.map(pc => {
-          const cor = coresPecas[pc.groupIdx % coresPecas.length];
-          const px = trimMargin + pc.x;
-          const py = trimMargin + pc.y;
-          const pw = pc.w;
-          const ph = pc.h;
-
-          const lados = obterContagemLadosOrlados(pc.edgeSides);
-          let orlaTop = false, orlaBottom = false, orlaLeft = false, orlaRight = false;
-          if (pc.edgeThick > 0) {
-            if (!pc.rotated) {
-              if (lados.c >= 1) orlaTop = true;
-              if (lados.c >= 2) orlaBottom = true;
-              if (lados.l >= 1) orlaLeft = true;
-              if (lados.l >= 2) orlaRight = true;
-            } else {
-              if (lados.l >= 1) orlaTop = true;
-              if (lados.l >= 2) orlaBottom = true;
-              if (lados.c >= 1) orlaLeft = true;
-              if (lados.c >= 2) orlaRight = true;
-            }
-          }
-
-          const swOrla = Math.max(4, Math.min(sheetL, sheetW) * 0.004);
-          let linhasOrla = "";
-          if (orlaTop) linhasOrla += `<line x1="${px}" y1="${py + swOrla/2}" x2="${px + pw}" y2="${py + swOrla/2}" stroke="#e11d48" stroke-width="${swOrla}" />`;
-          if (orlaBottom) linhasOrla += `<line x1="${px}" y1="${py + ph - swOrla/2}" x2="${px + pw}" y2="${py + ph - swOrla/2}" stroke="#e11d48" stroke-width="${swOrla}" />`;
-          if (orlaLeft) linhasOrla += `<line x1="${px + swOrla/2}" y1="${py}" x2="${px + swOrla/2}" y2="${py + ph}" stroke="#e11d48" stroke-width="${swOrla}" />`;
-          if (orlaRight) linhasOrla += `<line x1="${px + pw - swOrla/2}" y1="${py}" x2="${px + pw - swOrla/2}" y2="${py + ph}" stroke="#e11d48" stroke-width="${swOrla}" />`;
-
-          const minLado = Math.min(pw, ph);
-          const fontMain = Math.max(16, Math.min(36, minLado * 0.14));
-          const fontSub = Math.max(12, Math.min(24, minLado * 0.095));
-          const cx = px + pw / 2;
-          const cy = py + ph / 2;
-          const rotIcon = pc.rotated ? " ↻" : "";
-          const mostraTexto = pw >= 110 && ph >= 75;
-
-          const textoSvg = mostraTexto ? `
-            ${fotoMaterialAtual ? `
-              <rect x="${cx - Math.min(pw * 0.44, 240)}" y="${cy - fontSub * 1.1}" width="${Math.min(pw * 0.88, 480)}" height="${fontMain + fontSub * 1.7}" rx="8" fill="#ffffff" fill-opacity="0.90" />
-            ` : ""}
-            <text x="${cx}" y="${cy - fontSub * 0.35}" text-anchor="middle" dominant-baseline="middle" fill="${fotoMaterialAtual ? '#0f172a' : cor.text}" font-family="Inter, sans-serif" font-weight="800" font-size="${fontMain}">
-              ${pc.w} × ${pc.h}
-            </text>
-            <text x="${cx}" y="${cy + fontMain * 0.75}" text-anchor="middle" dominant-baseline="middle" fill="${fotoMaterialAtual ? '#1e293b' : cor.text}" font-family="Inter, sans-serif" font-weight="600" font-size="${fontSub}">
-              ${escapeHtml(pc.label)} (Final: ${pc.finalL}×${pc.finalW}, ${pc.pieceThick}mm)${rotIcon}
-            </text>
-          ` : "";
-
-          const fillAtributo = fotoMaterialAtual ? "url(#padrao-foto-material)" : cor.fill;
-          const fillOpacityAtributo = fotoMaterialAtual ? "0.88" : "0.95";
-
-          return `
-            <g>
-              <rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="${fillAtributo}" fill-opacity="${fillOpacityAtributo}" stroke="${cor.stroke}" stroke-width="${Math.max(2.5, Math.min(sheetL, sheetW) * 0.0022)}" />
-              ${linhasOrla}
-              ${textoSvg}
-            </g>
-          `;
-        }).join("");
-
-        let svgRetalhos = "";
-        if (temRetalhoUtil) {
-          const rx = trimMargin + ret.x;
-          const ry = trimMargin + ret.y;
-          const rw = ret.w;
-          const rh = ret.h;
-          const rFont = Math.max(16, Math.min(34, Math.min(rw, rh) * 0.12));
-          svgRetalhos += `
-            <g>
-              <rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="#dcfce7" fill-opacity="0.55" stroke="#15803d" stroke-width="${Math.max(3, Math.min(sheetL, sheetW) * 0.0025)}" stroke-dasharray="${Math.max(12, Math.min(sheetL, sheetW) * 0.01)},${Math.max(6, Math.min(sheetL, sheetW) * 0.005)}" />
-              <text x="${rx + rw/2}" y="${ry + rh/2 - rFont*0.5}" text-anchor="middle" dominant-baseline="middle" fill="#14532d" font-family="Inter, sans-serif" font-weight="900" font-size="${rFont}">
-                RETALHO ÚTIL: ${Math.round(rw)} × ${Math.round(rh)}
-              </text>
-              <text x="${rx + rw/2}" y="${ry + rh/2 + rFont*0.75}" text-anchor="middle" dominant-baseline="middle" fill="#166534" font-family="Inter, sans-serif" font-weight="700" font-size="${rFont * 0.72}">
-                Sobra livre aproveitável
-              </text>
-            </g>
+        let htmlAlertas = "";
+        if (naoCouberam.length > 0) {
+          htmlAlertas = `
+            <div class="bg-rose-50 border-2 border-rose-400 text-rose-950 rounded-2xl p-3.5 text-xs font-semibold">
+              &#9888; <strong>${escapeHtml(tituloMat)}:</strong> ${naoCouberam.length} peça(s) excedem a área útil da placa (${usableW} &times; ${usableH} mm).
+            </div>
           `;
         }
 
-        if (pl.retalhosSecundarios && pl.retalhosSecundarios.length > 0) {
-          pl.retalhosSecundarios.forEach(rs => {
-            const sx = trimMargin + rs.x;
-            const sy = trimMargin + rs.y;
-            const sw = rs.w;
-            const sh = rs.h;
-            const sFont = Math.max(13, Math.min(22, Math.min(sw, sh) * 0.14));
+        const htmlPlacas = placas.map((pl, idx) => {
+          const areaUtilizadaPlaca = pl.placed.reduce((s, pc) => s + (pc.w * pc.h), 0);
+          const pctPlaca = ((areaUtilizadaPlaca / (sheetL * sheetW)) * 100).toFixed(1);
+          const ret = pl.melhorRetalho;
+          const temRetalhoUtil = ret && ret.w >= 100 && ret.h >= 100;
+          const retTexto = temRetalhoUtil
+            ? `${Math.round(ret.w)} × ${Math.round(ret.h)} mm (Largura útil: ${Math.round(Math.min(ret.w, ret.h))} mm)`
+            : "Sem retalho relevante";
+
+          const svgPecas = pl.placed.map(pc => {
+            const cor = coresPecas[pc.groupIdx % coresPecas.length];
+            const px = trimMargin + pc.x;
+            const py = trimMargin + pc.y;
+            const pw = pc.w;
+            const ph = pc.h;
+
+            const lados = obterContagemLadosOrlados(pc.edgeSides);
+            let orlaTop = false, orlaBottom = false, orlaLeft = false, orlaRight = false;
+            if (pc.edgeThick > 0) {
+              if (!pc.rotated) {
+                if (lados.c >= 1) orlaTop = true;
+                if (lados.c >= 2) orlaBottom = true;
+                if (lados.l >= 1) orlaLeft = true;
+                if (lados.l >= 2) orlaRight = true;
+              } else {
+                if (lados.l >= 1) orlaTop = true;
+                if (lados.l >= 2) orlaBottom = true;
+                if (lados.c >= 1) orlaLeft = true;
+                if (lados.c >= 2) orlaRight = true;
+              }
+            }
+
+            const swOrla = Math.max(4, Math.min(sheetL, sheetW) * 0.004);
+            let linhasOrla = "";
+            if (orlaTop) linhasOrla += `<line x1="${px}" y1="${py + swOrla/2}" x2="${px + pw}" y2="${py + swOrla/2}" stroke="#e11d48" stroke-width="${swOrla}" />`;
+            if (orlaBottom) linhasOrla += `<line x1="${px}" y1="${py + ph - swOrla/2}" x2="${px + pw}" y2="${py + ph - swOrla/2}" stroke="#e11d48" stroke-width="${swOrla}" />`;
+            if (orlaLeft) linhasOrla += `<line x1="${px + swOrla/2}" y1="${py}" x2="${px + swOrla/2}" y2="${py + ph}" stroke="#e11d48" stroke-width="${swOrla}" />`;
+            if (orlaRight) linhasOrla += `<line x1="${px + pw - swOrla/2}" y1="${py}" x2="${px + pw - swOrla/2}" y2="${py + ph}" stroke="#e11d48" stroke-width="${swOrla}" />`;
+
+            const minLado = Math.min(pw, ph);
+            const fontMain = Math.max(16, Math.min(36, minLado * 0.14));
+            const fontSub = Math.max(12, Math.min(24, minLado * 0.095));
+            const cx = px + pw / 2;
+            const cy = py + ph / 2;
+            const rotIcon = pc.rotated ? " ↻" : "";
+            const mostraTexto = pw >= 110 && ph >= 75;
+
+            const textoSvg = mostraTexto ? `
+              ${fotoMaterialAtual ? `
+                <rect x="${cx - Math.min(pw * 0.44, 240)}" y="${cy - fontSub * 1.1}" width="${Math.min(pw * 0.88, 480)}" height="${fontMain + fontSub * 1.7}" rx="8" fill="#ffffff" fill-opacity="0.90" />
+              ` : ""}
+              <text x="${cx}" y="${cy - fontSub * 0.35}" text-anchor="middle" dominant-baseline="middle" fill="${fotoMaterialAtual ? '#0f172a' : cor.text}" font-family="Inter, sans-serif" font-weight="800" font-size="${fontMain}">
+                ${pc.w} × ${pc.h}
+              </text>
+              <text x="${cx}" y="${cy + fontMain * 0.75}" text-anchor="middle" dominant-baseline="middle" fill="${fotoMaterialAtual ? '#1e293b' : cor.text}" font-family="Inter, sans-serif" font-weight="600" font-size="${fontSub}">
+                ${escapeHtml(pc.label)} (Final: ${pc.finalL}×${pc.finalW}, ${pc.pieceThick}mm)${rotIcon}
+              </text>
+            ` : "";
+
+            const fillAtributo = fotoMaterialAtual ? "url(#padrao-foto-material)" : cor.fill;
+            const fillOpacityAtributo = fotoMaterialAtual ? "0.88" : "0.95";
+
+            return `
+              <g>
+                <rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="${fillAtributo}" fill-opacity="${fillOpacityAtributo}" stroke="${cor.stroke}" stroke-width="${Math.max(2.5, Math.min(sheetL, sheetW) * 0.0022)}" />
+                ${linhasOrla}
+                ${textoSvg}
+              </g>
+            `;
+          }).join("");
+
+          let svgRetalhos = "";
+          if (temRetalhoUtil) {
+            const rx = trimMargin + ret.x;
+            const ry = trimMargin + ret.y;
+            const rw = ret.w;
+            const rh = ret.h;
+            const rFont = Math.max(16, Math.min(34, Math.min(rw, rh) * 0.12));
             svgRetalhos += `
               <g>
-                <rect x="${sx}" y="${sy}" width="${sw}" height="${sh}" fill="#f1f5f9" fill-opacity="0.45" stroke="#64748b" stroke-width="2" stroke-dasharray="8,5" />
-                <text x="${sx + sw/2}" y="${sy + sh/2}" text-anchor="middle" dominant-baseline="middle" fill="#334155" font-family="Inter, sans-serif" font-weight="700" font-size="${sFont}">
-                  ${Math.round(sw)} × ${Math.round(sh)}
+                <rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="#dcfce7" fill-opacity="0.55" stroke="#15803d" stroke-width="${Math.max(3, Math.min(sheetL, sheetW) * 0.0025)}" stroke-dasharray="${Math.max(12, Math.min(sheetL, sheetW) * 0.01)},${Math.max(6, Math.min(sheetL, sheetW) * 0.005)}" />
+                <text x="${rx + rw/2}" y="${ry + rh/2 - rFont*0.5}" text-anchor="middle" dominant-baseline="middle" fill="#14532d" font-family="Inter, sans-serif" font-weight="900" font-size="${rFont}">
+                  RETALHO ÚTIL: ${Math.round(rw)} × ${Math.round(rh)}
+                </text>
+                <text x="${rx + rw/2}" y="${ry + rh/2 + rFont*0.75}" text-anchor="middle" dominant-baseline="middle" fill="#166534" font-family="Inter, sans-serif" font-weight="700" font-size="${rFont * 0.72}">
+                  Sobra livre aproveitável
                 </text>
               </g>
             `;
+          }
+
+          if (pl.retalhosSecundarios && pl.retalhosSecundarios.length > 0) {
+            pl.retalhosSecundarios.forEach(rs => {
+              const sx = trimMargin + rs.x;
+              const sy = trimMargin + rs.y;
+              const sw = rs.w;
+              const sh = rs.h;
+              const sFont = Math.max(13, Math.min(22, Math.min(sw, sh) * 0.14));
+              svgRetalhos += `
+                <g>
+                  <rect x="${sx}" y="${sy}" width="${sw}" height="${sh}" fill="#f1f5f9" fill-opacity="0.45" stroke="#64748b" stroke-width="2" stroke-dasharray="8,5" />
+                  <text x="${sx + sw/2}" y="${sy + sh/2}" text-anchor="middle" dominant-baseline="middle" fill="#334155" font-family="Inter, sans-serif" font-weight="700" font-size="${sFont}">
+                    ${Math.round(sw)} × ${Math.round(sh)}
+                  </text>
+                </g>
+              `;
+            });
+          }
+
+          const svgLimpeza = trimMargin > 0 ? `
+            <rect x="0" y="0" width="${sheetL}" height="${sheetW}" fill="none" stroke="#f59e0b" stroke-width="${trimMargin * 2}" stroke-opacity="0.22" />
+            <rect x="${trimMargin}" y="${trimMargin}" width="${usableW}" height="${usableH}" fill="none" stroke="#d97706" stroke-width="${Math.max(2, Math.min(sheetL, sheetW) * 0.0018)}" stroke-dasharray="10,6" />
+          ` : "";
+
+          const defsFoto = fotoMaterialAtual ? `
+            <defs>
+              <pattern id="padrao-foto-material" patternUnits="userSpaceOnUse" width="260" height="260">
+                <image href="${fotoMaterialAtual}" x="0" y="0" width="260" height="260" preserveAspectRatio="xMidYMid slice" />
+              </pattern>
+            </defs>
+          ` : "";
+
+          const resumoPecasPlaca = {};
+          pl.placed.forEach(p => {
+            const chave = `${p.w}×${p.h} (${p.label}, ${p.pieceThick}mm)${p.rotated ? " [Rodada]" : ""}`;
+            resumoPecasPlaca[chave] = (resumoPecasPlaca[chave] || 0) + 1;
           });
-        }
 
-        const svgLimpeza = trimMargin > 0 ? `
-          <rect x="0" y="0" width="${sheetL}" height="${sheetW}" fill="none" stroke="#f59e0b" stroke-width="${trimMargin * 2}" stroke-opacity="0.22" />
-          <rect x="${trimMargin}" y="${trimMargin}" width="${usableW}" height="${usableH}" fill="none" stroke="#d97706" stroke-width="${Math.max(2, Math.min(sheetL, sheetW) * 0.0018)}" stroke-dasharray="10,6" />
-        ` : "";
+          const badgesPecas = Object.entries(resumoPecasPlaca).map(([txt, q]) =>
+            `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800">
+              <strong class="font-mono text-blue-700">${q}&times;</strong> ${escapeHtml(txt)}
+            </span>`
+          ).join("");
 
-        const defsFoto = fotoMaterialAtual ? `
-          <defs>
-            <pattern id="padrao-foto-material" patternUnits="userSpaceOnUse" width="260" height="260">
-              <image href="${fotoMaterialAtual}" x="0" y="0" width="260" height="260" preserveAspectRatio="xMidYMid slice" />
-            </pattern>
-          </defs>
-        ` : "";
-
-        const resumoPecasPlaca = {};
-        pl.placed.forEach(p => {
-          const chave = `${p.w}×${p.h} (${p.label}, ${p.pieceThick}mm)${p.rotated ? " [Rodada]" : ""}`;
-          resumoPecasPlaca[chave] = (resumoPecasPlaca[chave] || 0) + 1;
-        });
-
-        const badgesPecas = Object.entries(resumoPecasPlaca).map(([txt, q]) =>
-          `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800">
-            <strong class="font-mono text-blue-700">${q}&times;</strong> ${escapeHtml(txt)}
-          </span>`
-        ).join("");
-
-        return `
-          <div class="sheet-card bg-white rounded-2xl shadow-xs border-2 border-slate-300 p-4 sm:p-5 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-              <div class="flex items-center gap-3">
-                <span class="px-3 py-1 rounded-xl bg-slate-900 text-blue-400 font-mono font-black text-sm">
-                  PLACA ${idx + 1} / ${placas.length}
-                </span>
-                <div>
-                  <h3 class="text-sm sm:text-base font-extrabold text-slate-900">
-                    Placa-Mãe: <span class="font-mono">${sheetL} &times; ${sheetW} &times; ${sheetT} mm</span>
-                    <span class="text-xs font-semibold text-slate-500 ml-1">(Área útil: ${usableW} &times; ${usableH} mm)</span>
-                  </h3>
-                  <p class="text-xs text-emerald-800 font-bold">
-                    &#9989; Maior retalho aproveitável: <span class="font-mono">${retTexto}</span>
-                  </p>
+          return `
+            <div class="sheet-card bg-white rounded-2xl shadow-xs border-2 border-slate-300 p-4 sm:p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                <div class="flex items-center gap-3">
+                  <span class="px-3 py-1 rounded-xl bg-slate-900 text-blue-400 font-mono font-black text-sm">
+                    ${escapeHtml(camada.material)} • PLACA ${idx + 1} / ${placas.length}
+                  </span>
+                  <div>
+                    <h3 class="text-sm sm:text-base font-extrabold text-slate-900">
+                      ${escapeHtml(tituloMat)} — Placa-Mãe: <span class="font-mono">${sheetL} &times; ${sheetW} &times; ${sheetT} mm</span>
+                      <span class="text-xs font-semibold text-slate-500 ml-1">(Área útil: ${usableW} &times; ${usableH} mm)</span>
+                    </h3>
+                    <p class="text-xs text-emerald-800 font-bold">
+                      &#9989; Maior retalho aproveitável: <span class="font-mono">${retTexto}</span>
+                    </p>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <span class="text-xs font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                    Aproveitamento: ${pctPlaca}%
+                  </span>
                 </div>
               </div>
-              <div class="text-right">
-                <span class="text-xs font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-                  Aproveitamento: ${pctPlaca}%
-                </span>
+
+              <div class="svg-backdrop bg-slate-800 p-3 sm:p-4 rounded-xl border border-slate-700 overflow-x-auto">
+                <svg
+                  viewBox="0 0 ${sheetL} ${sheetW}"
+                  class="w-full h-auto max-h-[540px] bg-white shadow-lg mx-auto block"
+                  style="border: 3px solid #000000;"
+                  role="img"
+                  aria-label="Plano de corte da Placa ${idx + 1}"
+                >
+                  ${defsFoto}
+                  <rect x="0" y="0" width="${sheetL}" height="${sheetW}" fill="#ffffff" />
+                  ${svgLimpeza}
+                  ${svgRetalhos}
+                  ${svgPecas}
+                </svg>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                <span class="text-[11px] font-bold uppercase text-slate-400 mr-1">Peças nesta placa:</span>
+                ${badgesPecas}
               </div>
             </div>
+          `;
+        }).join("");
 
-            <div class="svg-backdrop bg-slate-800 p-3 sm:p-4 rounded-xl border border-slate-700 overflow-x-auto">
-              <svg
-                viewBox="0 0 ${sheetL} ${sheetW}"
-                class="w-full h-auto max-h-[540px] bg-white shadow-lg mx-auto block"
-                style="border: 3px solid #000000;"
-                role="img"
-                aria-label="Plano de corte da Placa ${idx + 1}"
-              >
-                ${defsFoto}
-                <rect x="0" y="0" width="${sheetL}" height="${sheetW}" fill="#ffffff" />
-                ${svgLimpeza}
-                ${svgRetalhos}
-                ${svgPecas}
-              </svg>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-1.5 pt-1">
-              <span class="text-[11px] font-bold uppercase text-slate-400 mr-1">Peças nesta placa:</span>
-              ${badgesPecas}
-            </div>
-          </div>
-        `;
+        return htmlAlertas + htmlPlacas;
       }).join("");
 
-      container.innerHTML = htmlAlertas + htmlPlacas;
+      container.innerHTML = htmlGruposCamadas;
 
       if (mostrarFeedback) {
-        mostrarToast(`Otimizado: ${placas.length} placa(s) inteira(s) calculada(s). Clica em 'Enviar p/ Encomenda de MP & Armazém' quando estiver pronto.`);
+        mostrarToast(`Otimizado: ${totalPlacasTodas} placa(s) inteira(s) calculada(s). Clica em 'Enviar p/ Encomenda de MP & Armazém' quando estiver pronto.`);
       }
     }
 
@@ -4863,11 +5248,12 @@
       const card = document.getElementById("auto-edge-summary-card");
       const grid = document.getElementById("auto-edge-grid");
       const totaisPorMedida = {};
-      const sheetT = obterEspessuraPlacaMae();
+      const camadaOrla = obterCamadaDeOrla();
+      const espRefOrla = camadaOrla ? (Number(camadaOrla.t) || 19) : obterEspessuraPlacaMae();
 
       pecasLista.forEach(p => {
         if (p.edgeThick > 0 && (p.edgeC > 0 || p.edgeL > 0)) {
-          const espPeca = p.pieceThick || sheetT;
+          const espPeca = p.pieceThick || espRefOrla;
           const alturaOrla = calcularAlturaOrla(espPeca);
           const metrosPorPeca = (p.edgeC * p.finalL + p.edgeL * p.finalW + 200) / 1000;
           const metrosTotais = metrosPorPeca * p.qty;
@@ -4911,7 +5297,7 @@
         return `
           <div class="p-3.5 rounded-xl bg-rose-50/60 border border-rose-200 flex flex-col justify-between">
             <div>
-              <span class="text-xs font-extrabold uppercase text-rose-900">Orla ${info.altura} &times; ${info.espessura} mm</span>
+              <span class="text-xs font-extrabold uppercase text-rose-900">Orla (1x) ${info.altura} &times; ${info.espessura} mm</span>
               <span class="block text-[11px] text-slate-600 mt-0.5">${info.pecasCount} peça(s) com esta orla</span>
               <span class="text-2xl font-black text-slate-900 font-mono block mt-1">${arred} m</span>
             </div>
@@ -6929,38 +7315,47 @@
       sincronizarCampoChegarComPedidos(matArm.id);
     }
 
-    function construirItensOtimizacaoParaMP(numPlacas) {
-      const rawCode = (document.getElementById("opt-ref-code").value || "").trim().toUpperCase();
-      const rawDesc = (document.getElementById("opt-ref-desc").value || "").trim();
-      const matTipo = document.getElementById("opt-mat-type").value;
-      const espPlaca = obterEspessuraPlacaMae();
-      const rawRefSage = (document.getElementById("opt-ref-sage").value || "").trim().toUpperCase();
+    function construirItensOtimizacaoParaMP(resultadosPorCamada) {
       const orderNumRaw = (document.getElementById("opt-order-num").value || "").trim().toUpperCase();
       const encomenda = orderNumRaw || "S/ENC";
+      const camadaOrla = obterCamadaDeOrla();
+      const codigoOrlaBase = (camadaOrla && camadaOrla.code)
+        ? camadaOrla.code.trim().toUpperCase()
+        : ((document.getElementById("opt-ref-code").value || "").trim().toUpperCase() || "HPL");
 
-      const code = rawCode || matTipo.toUpperCase();
-      const itemCat = catalogoRefs.find(r =>
-        r.code.toUpperCase() === code &&
-        String(r.material || "Melamina").toLowerCase() === String(matTipo).toLowerCase()
-      );
-      const refSage = rawRefSage || (itemCat ? itemCat.refSage : "") || "-";
-      const descExtra = rawDesc && rawDesc.toUpperCase() !== code ? ` - ${rawDesc}` : "";
-      const materialNome = `${code} (${matTipo} ${espPlaca}mm)${descExtra}`;
+      const itensGerados = [];
+      let totalPlacasGeral = 0;
 
-      const itensGerados = [{
-        optKey: `PLACA__${code}__${matTipo}__${espPlaca}__${encomenda}`,
-        code,
-        material: materialNome,
-        referencia: refSage,
-        qtdNecessaria: numPlacas,
-        unidade: "placas",
-        encomenda
-      }];
+      resultadosPorCamada.forEach(({ camada, sheetT, sim }) => {
+        const numPlacas = sim.placas.length;
+        if (numPlacas <= 0) return;
+        totalPlacasGeral += numPlacas;
+
+        const code = (camada.code || camada.material).trim().toUpperCase();
+        const itemCat = catalogoRefs.find(r =>
+          r.code.toUpperCase() === code &&
+          String(r.material || camada.material).toLowerCase() === String(camada.material).toLowerCase()
+        );
+        const refSage = (camada.refSage || (itemCat && itemCat.refSage) || "").trim().toUpperCase() || "-";
+        const descExtra = camada.desc && camada.desc.trim().toUpperCase() !== code ? ` - ${camada.desc.trim()}` : "";
+        const materialNome = `${code} (${camada.material} ${sheetT}mm)${descExtra}`;
+
+        itensGerados.push({
+          optKey: `PLACA__${camada.id}__${code}__${camada.material}__${sheetT}__${encomenda}`,
+          code,
+          material: materialNome,
+          referencia: refSage,
+          qtdNecessaria: numPlacas,
+          unidade: "placas",
+          encomenda
+        });
+      });
 
       const orlasMap = {};
+      const espRefOrla = camadaOrla ? (Number(camadaOrla.t) || 19) : obterEspessuraPlacaMae();
       pecasLista.forEach(p => {
         if (p.edgeThick > 0 && (p.edgeC > 0 || p.edgeL > 0)) {
-          const espPeca = p.pieceThick || espPlaca;
+          const espPeca = p.pieceThick || espRefOrla;
           const altOrla = calcularAlturaOrla(espPeca);
           const metros = ((p.edgeC * p.finalL + p.edgeL * p.finalW + 200) * p.qty) / 1000;
           const k = `${altOrla}x${p.edgeThick}`;
@@ -6974,11 +7369,11 @@
       Object.values(orlasMap).forEach(o => {
         const mArred = Math.round(o.metros * 10) / 10;
         if (mArred > 0) {
-          const nomeOrla = `Orla ${code} ${o.altOrla}*${o.espOrla} mm`;
-          const itemCatOrla = catalogoRefs.find(r => r.code.toUpperCase() === `ORLA ${code}` || r.desc.toUpperCase().includes(`ORLA ${code}`));
+          const nomeOrla = `Orla ${codigoOrlaBase} ${o.altOrla}*${o.espOrla} mm`;
+          const itemCatOrla = catalogoRefs.find(r => r.code.toUpperCase() === `ORLA ${codigoOrlaBase}` || r.desc.toUpperCase().includes(`ORLA ${codigoOrlaBase}`));
           itensGerados.push({
-            optKey: `ORLA__${code}__${o.altOrla}x${o.espOrla}__${encomenda}`,
-            code: `ORLA ${code}`,
+            optKey: `ORLA_UNICA__${codigoOrlaBase}__${o.altOrla}x${o.espOrla}__${encomenda}`,
+            code: `ORLA ${codigoOrlaBase}`,
             material: nomeOrla,
             referencia: (itemCatOrla && itemCatOrla.refSage) ? itemCatOrla.refSage : "-",
             qtdNecessaria: mArred,
@@ -6988,36 +7383,79 @@
         }
       });
 
-      return { encomenda, materialNome, numPlacas, orlasCount: Object.keys(orlasMap).length, itensGerados };
+      const resumoTexto = resultadosPorCamada
+        .map(r => `${r.camada.material}: <strong>${r.sim.placas.length} placa(s)</strong>`)
+        .join(" • ");
+
+      return { encomenda, totalPlacasGeral, orlasCount: Object.keys(orlasMap).length, resumoTexto, itensGerados };
     }
 
-    function prepararResumoOtimizacaoParaEnvio(numPlacas) {
+    function prepararResumoOtimizacaoParaEnvio(resultadosPorCamada) {
       const syncBar = document.getElementById("opt-mp-sync-bar");
       const syncSummary = document.getElementById("opt-mp-sync-summary");
 
-      if (pecasLista.length === 0 || numPlacas <= 0) {
+      const totalPlacas = resultadosPorCamada.reduce((s, r) => s + r.sim.placas.length, 0);
+      if (pecasLista.length === 0 || totalPlacas <= 0) {
         ultimaOtimizacaoResumo = null;
         if (syncBar) syncBar.classList.add("hidden");
         return;
       }
 
-      const info = construirItensOtimizacaoParaMP(numPlacas);
+      const info = construirItensOtimizacaoParaMP(resultadosPorCamada);
       ultimaOtimizacaoResumo = info;
 
       if (syncBar && syncSummary) {
-        syncSummary.innerHTML = `Enc. <strong class="font-mono text-white">${escapeHtml(info.encomenda)}</strong>: <strong>${info.numPlacas} placa(s)</strong> de <strong>${escapeHtml(info.materialNome)}</strong>${info.orlasCount > 0 ? ` + <strong>${info.orlasCount} orla(s)</strong>` : ""}. Clica em <strong>Enviar p/ Encomenda de MP</strong> quando estiver pronto.`;
+        syncSummary.innerHTML = `Enc. <strong class="font-mono text-white">${escapeHtml(info.encomenda)}</strong>: ${info.resumoTexto}${info.orlasCount > 0 ? ` + <strong>${info.orlasCount} orla(s) (1x)</strong>` : ""}. Clica em <strong>Enviar p/ Encomenda de MP</strong> quando estiver pronto.`;
         syncBar.classList.remove("hidden");
       }
     }
 
     function enviarOtimizacaoParaEncomendaMP() {
-      const numPlacas = parseInt(document.getElementById("kpi-sheets").textContent, 10) || 0;
-      if (pecasLista.length === 0 || numPlacas <= 0) {
+      const kerf = parseFloat(document.getElementById("opt-kerf").value) || 0;
+      const trimMargin = parseFloat(document.getElementById("opt-trim-margin").value) || 0;
+      const camadasAtivas = camadasPainel.filter(c => c.ativa);
+      const camadaOrla = obterCamadaDeOrla();
+
+      if (pecasLista.length === 0 || camadasAtivas.length === 0) {
         mostrarToast("Adiciona peças e otimiza primeiro antes de enviar para Encomenda de MP.");
         return;
       }
 
-      const info = construirItensOtimizacaoParaMP(numPlacas);
+      const resultadosPorCamada = camadasAtivas.map(cam => {
+        const sheetL = Number(cam.l) || 2850;
+        const sheetW = Number(cam.w) || 2100;
+        const sheetT = Number(cam.t) || 19;
+        const allowRotate = cam.grain === "sem";
+        const contaOrlaAqui = camadaOrla && camadaOrla.id === cam.id;
+
+        const itensExpandidos = [];
+        pecasLista.forEach((p, groupIdx) => {
+          const calcCam = calcularDimensaoCorteParaMaterial(
+            p.finalL, p.finalW, p.shape, p.edgeThick, p.edgeSides, cam.material, contaOrlaAqui
+          );
+          for (let i = 0; i < p.qty; i++) {
+            itensExpandidos.push({
+              groupIdx,
+              label: p.label,
+              finalL: p.finalL,
+              finalW: p.finalW,
+              pieceThick: sheetT,
+              w: calcCam.cutL,
+              h: calcCam.cutW,
+              edgeThick: contaOrlaAqui ? p.edgeThick : 0,
+              edgeSides: contaOrlaAqui ? p.edgeSides : "nenhum"
+            });
+          }
+        });
+        return { camada: cam, sheetT, sim: otimizarParaPlaca(sheetL, sheetW, kerf, trimMargin, allowRotate, itensExpandidos) };
+      });
+
+      const info = construirItensOtimizacaoParaMP(resultadosPorCamada);
+      if (info.totalPlacasGeral <= 0) {
+        mostrarToast("Nenhuma placa calculada para enviar.");
+        return;
+      }
+
       if (!Array.isArray(armazemDados.encomendasMP)) {
         armazemDados.encomendasMP = [];
       }
@@ -7636,6 +8074,7 @@
     window.addEventListener("DOMContentLoaded", () => {
       ativarScrollHorizontalPC(document.getElementById("main-tabs-bar"));
       ativarScrollHorizontalPC(document.getElementById("catalogo-galeria-grid"));
+      renderizarPainelCamadas();
       carregarCatalogo();
       carregarTodos();
       carregarNotasGerais();
