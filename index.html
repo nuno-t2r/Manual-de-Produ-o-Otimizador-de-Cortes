@@ -8817,7 +8817,10 @@
       mostrarToast("Linha removida do carrinho (reservas e stock no Armazém mantidos).");
     }
 
-    function limparListaEncomendaMP() {
+     function limparListaEncomendaMP() {
+      if (!confirm("Tens a certeza que queres limpar o carrinho de Encomenda de MP? As reservas e chegadas no Armazém mantêm-se intactas.")) {
+        return;
+      }
       armazemDados.encomendasMP = [];
       armazemDados.encomendasMPOriginais = null;
       modoAgrupadoMP = false;
@@ -8825,7 +8828,6 @@
       salvarArmazem();
       mostrarToast("Carrinho de encomenda limpo! Todas as reservas e chegadas no Armazém mantêm-se intactas.");
     }
-
     function copiarListaEncomendaMP() {
       const lista = Array.isArray(armazemDados.encomendasMP) ? armazemDados.encomendasMP : [];
       if (lista.length === 0) {
