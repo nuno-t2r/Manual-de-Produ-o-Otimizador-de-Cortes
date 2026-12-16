@@ -2018,7 +2018,7 @@
               Encomenda de Matéria-Prima
             </h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              Carrega em <strong>Importar Folhas de Otimização</strong> para ler os PDFs ou fotos das impressões que tiraste, ou usa <strong>Agrupar Mesmo Material</strong> / <strong>Separar por Encomenda</strong> para consolidar pedidos.
+              Cada nova inserção cria sempre uma linha separada. Quando quiseres juntar pedidos iguais, usa <strong>Agrupar Mesmo Material</strong> (e volta a clicar para <strong>Separar por Encomenda</strong>).
             </p>
           </div>
           <div class="no-print flex flex-wrap items-center gap-2">
@@ -5494,7 +5494,7 @@
               </div>
 
               <div class="flex flex-wrap items-center gap-1.5 pt-1">
-                <span class="text-[11px] font-bold uppercase text-slate-400 mr-1">Peças neste plano:</span>
+                <span class="text-[11px] font-bold uppercase text-slate-400 mr-1">Peças nesta placa:</span>
                 ${badgesPecas}
               </div>
             </div>
@@ -6135,7 +6135,9 @@
 
         const orderNum = String(r.orderNum || "S/ENC").trim().toUpperCase() || "S/ENC";
         const destino = String(r.destino || "Lucas").trim() || "Lucas";
-        const chaveRes = `${matObj.id}__${orderNum}__${destino.toLowerCase()}`;
+        const chaveRes = r.empLineId
+          ? `emp__${r.empLineId}`
+          : (r.id ? String(r.id) : `${matObj.id}__${orderNum}__${destino.toLowerCase()}__${idx}`);
 
         const qtdRes = Math.max(0, Number(r.qtdReservada) || 0);
         const qtdCalc = Math.max(0, Number(r.qtdCalculada) || qtdRes);
@@ -6945,26 +6947,20 @@
 
       if (!mat) return;
 
-      const resExistente = armazemDados.reservas.find(r => r.orderNum === orderNum && r.matId === mat.id && (r.destino || "Lucas") === "Lucas");
-      if (resExistente) {
-        resExistente.qtdAChegar = Math.round(((Number(resExistente.qtdAChegar) || 0) + qty) * 100) / 100;
-        if (dataPrev) resExistente.dataPrevistaChegada = dataPrev;
-      } else {
-        armazemDados.reservas.push({
-          id: "res_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-          orderNum,
-          destino: "Lucas",
-          dataReserva: obterDataHojeInput(),
-          dataPrevistaChegada: dataPrev,
-          matId: mat.id,
-          matNome: mat.nome,
-          unidade: mat.unidade || "placas",
-          qtdCalculada: 0,
-          margem: 0,
-          qtdReservada: 0,
-          qtdAChegar: qty
-        });
-      }
+      armazemDados.reservas.push({
+        id: "res_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        orderNum,
+        destino: "Lucas",
+        dataReserva: obterDataHojeInput(),
+        dataPrevistaChegada: dataPrev,
+        matId: mat.id,
+        matNome: mat.nome,
+        unidade: mat.unidade || "placas",
+        qtdCalculada: 0,
+        margem: 0,
+        qtdReservada: 0,
+        qtdAChegar: qty
+      });
 
       sincronizarCampoChegarComPedidos(mat.id);
 
@@ -7065,12 +7061,13 @@
 
       let faltaAbater = qty;
       if (orderNum) {
-        const resEnc = armazemDados.reservas.find(r => r.orderNum === orderNum && r.matId === mat.id && (Number(r.qtdAChegar) || 0) > 0);
-        if (resEnc) {
-          const abate = Math.min(Number(resEnc.qtdAChegar) || 0, faltaAbater);
-          resEnc.qtdAChegar = Math.max(0, Math.round(((Number(resEnc.qtdAChegar) || 0) - abate) * 100) / 100);
-          faltaAbater -= abate;
-        }
+        armazemDados.reservas.forEach(r => {
+          if (r.orderNum === orderNum && r.matId === mat.id && (Number(r.qtdAChegar) || 0) > 0 && faltaAbater > 0) {
+            const abate = Math.min(Number(r.qtdAChegar) || 0, faltaAbater);
+            r.qtdAChegar = Math.max(0, Math.round(((Number(r.qtdAChegar) || 0) - abate) * 100) / 100);
+            faltaAbater -= abate;
+          }
+        });
       }
       if (faltaAbater > 0) {
         armazemDados.reservas.forEach(r => {
@@ -7565,10 +7562,8 @@
       const qtdNecessaria = Math.max(0, Number(linhaMP.qtdNecessaria) || 0);
       const qtdAEncomendar = Math.max(0, Number(linhaMP.qtdAEncomendar) || 0);
 
-      let resAlvo = armazemDados.reservas.find(r => r.matId === matArm.id && r.orderNum === encNum && (r.destino || "Lucas") === "Lucas");
-      if (!resAlvo) {
-        resAlvo = armazemDados.reservas.find(r => r.empLineId === linhaMP.id);
-      }
+      // Liga sempre pela linha única (empLineId) para nunca sobrescrever linhas anteriores do mesmo material/encomenda
+      let resAlvo = armazemDados.reservas.find(r => r.empLineId === linhaMP.id);
 
       if (qtdNecessaria <= 0 && qtdAEncomendar <= 0) {
         if (resAlvo) {
@@ -7587,7 +7582,7 @@
         if (!resAlvo.dataReserva) resAlvo.dataReserva = obterDataHojeInput();
       } else {
         armazemDados.reservas.push({
-          id: "res_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+          id: "res_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
           empLineId: linhaMP.id,
           orderNum: encNum,
           destino: "Lucas",
@@ -7625,8 +7620,10 @@
         if (!matNome) return;
 
         const jaExiste = armazemDados.encomendasMP.some(e =>
-          String(e.material || "").trim().toLowerCase() === matNome.toLowerCase() &&
-          String(e.encomenda || "").trim().toUpperCase() === encNum
+          (r.empLineId && e.id === r.empLineId) ||
+          (String(e.material || "").trim().toLowerCase() === matNome.toLowerCase() &&
+          String(e.encomenda || "").trim().toUpperCase() === encNum &&
+          Number(e.qtdNecessaria) === Number(r.qtdReservada))
         );
         if (!jaExiste) {
           const matArm = armazemDados.materiais.find(m => m.id === r.matId);
@@ -7635,8 +7632,10 @@
           const aEnc = Number(r.qtdAChegar) || Math.max(0, Math.round((nec - stk) * 100) / 100);
 
           const catMatch = catalogoRefs.find(c => matNome.toUpperCase().includes(c.code.toUpperCase()));
+          const novoId = r.empLineId || ("emp_rec_" + Date.now() + "_" + Math.floor(Math.random() * 10000));
+          r.empLineId = novoId;
           armazemDados.encomendasMP.push({
-            id: "emp_rec_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
+            id: novoId,
             matArmId: r.matId,
             code: catMatch ? catMatch.code : matNome.split(" ")[0],
             material: matNome,
@@ -7706,7 +7705,7 @@
             encomenda,
             data: formatarDataHoraAtual()
           };
-          armazemDados.encomendasMP.push(novaLinha);
+          armazemDados.encomendasMP.unshift(novaLinha);
           sincronizarLinhaEncomendaMPComArmazem(novaLinha, false);
           importadas++;
         }
@@ -8241,46 +8240,32 @@
         armazemDados.encomendasMP = [];
       }
 
-      info.itensGerados.forEach(novo => {
-        const existente = novo.encomenda !== "S/ENC"
-          ? armazemDados.encomendasMP.find(e => e.optKey === novo.optKey)
-          : null;
+      // Cria sempre uma nova linha separada, mesmo que seja o mesmo material e a mesma encomenda
+      info.itensGerados.forEach((novo, idx) => {
         const matArmExistente = encontrarMaterialArmazemPorEncomendaMP(novo.code, "", novo.material);
-        const stockAtual = matArmExistente ? (Number(matArmExistente.fisico) || 0) : (existente ? (Number(existente.stock) || 0) : 0);
+        const stockAtual = matArmExistente ? (Number(matArmExistente.fisico) || 0) : 0;
+        const qtdSugerida = Math.max(0, Math.round((novo.qtdNecessaria - stockAtual) * 100) / 100);
 
-        if (existente) {
-          existente.material = novo.material;
-          if (novo.referencia !== "-") existente.referencia = novo.referencia;
-          existente.qtdNecessaria = novo.qtdNecessaria;
-          existente.stock = stockAtual;
-          if (!existente.encomendarManual) {
-            existente.qtdAEncomendar = Math.max(0, Math.round((novo.qtdNecessaria - stockAtual) * 100) / 100);
-          }
-          existente.data = formatarDataHoraAtual();
-          sincronizarLinhaEncomendaMPComArmazem(existente, false);
-        } else {
-          const qtdSugerida = Math.max(0, Math.round((novo.qtdNecessaria - stockAtual) * 100) / 100);
-          const linhaCriada = {
-            id: "emp_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
-            optKey: novo.optKey,
-            code: novo.code,
-            material: novo.material,
-            referencia: novo.referencia,
-            qtdNecessaria: novo.qtdNecessaria,
-            stock: stockAtual,
-            qtdAEncomendar: qtdSugerida,
-            encomendarManual: false,
-            unidade: novo.unidade,
-            encomenda: novo.encomenda,
-            data: formatarDataHoraAtual()
-          };
-          armazemDados.encomendasMP.unshift(linhaCriada);
-          sincronizarLinhaEncomendaMPComArmazem(linhaCriada, false);
-        }
+        const linhaCriada = {
+          id: "emp_" + Date.now() + "_" + idx + "_" + Math.floor(Math.random() * 10000),
+          optKey: novo.optKey,
+          code: novo.code,
+          material: novo.material,
+          referencia: novo.referencia,
+          qtdNecessaria: novo.qtdNecessaria,
+          stock: stockAtual,
+          qtdAEncomendar: qtdSugerida,
+          encomendarManual: false,
+          unidade: novo.unidade,
+          encomenda: novo.encomenda,
+          data: formatarDataHoraAtual()
+        };
+        armazemDados.encomendasMP.unshift(linhaCriada);
+        sincronizarLinhaEncomendaMPComArmazem(linhaCriada, false);
       });
 
       salvarArmazem();
-      mostrarToast(`Enviado para Encomenda de MP & Armazém (Enc. ${info.encomenda})!`);
+      mostrarToast(`Nova linha adicionada em Encomenda de MP & Armazém (Enc. ${info.encomenda})!`);
       mudarSeparador("tab-encomenda-mp");
     }
 
@@ -8512,7 +8497,7 @@
       }
 
       const novaLinha = {
-        id: "emp_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        id: "emp_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
         code: nomeOrla.toUpperCase(),
         material: nomeOrla,
         referencia,
@@ -8702,8 +8687,9 @@
         armazemDados.encomendasMP = [];
       }
 
+      // Cria sempre uma nova linha separada, mesmo que seja o mesmo material e a mesma encomenda
       const novaLinha = {
-        id: "emp_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        id: "emp_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
         code,
         material: nomeCartaoArmazem,
         referencia,
@@ -8726,7 +8712,7 @@
 
       salvarArmazem();
       aoSelecionarMaterialEncomendaMP();
-      mostrarToast(`Atualizado no Armazém: Físico (${stockValor}) | Reservado (${qtdNecessaria}) | A Chegar (${qtdAEncomendar})!`);
+      mostrarToast(`Nova linha registada: ${nomeCartaoArmazem} (Enc. ${encomenda})!`);
     }
 
     function atualizarCampoLinhaEncomendaMP(id, campo, valor) {
