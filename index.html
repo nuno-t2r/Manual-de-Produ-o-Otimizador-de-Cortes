@@ -6033,68 +6033,8 @@
 
     const LIMPEZA_C187_TS = 1797324000000;
 
-    function aplicarLimpezaSolicitadaC187(estadoObj) {
-      if (!estadoObj || typeof estadoObj !== "object") return false;
-      let alterou = false;
-
-      const isC187 = (txt) => String(txt || "").toUpperCase().includes("C187");
-      const isTargetOrder = (ord) => {
-        const o = String(ord || "").trim().toUpperCase();
-        return o === "101104" || o === "S/ENC" || o === "";
-      };
-
-      if (Array.isArray(estadoObj.reservas)) {
-        const antesRes = estadoObj.reservas.length;
-        estadoObj.reservas = estadoObj.reservas.filter(r => {
-          const destinoLow = String(r.destino || "Lucas").trim().toLowerCase();
-          if (isC187(r.matNome) && isTargetOrder(r.orderNum) && destinoLow === "lucas") {
-            return false;
-          }
-          return true;
-        });
-        if (estadoObj.reservas.length !== antesRes) alterou = true;
-      }
-
-      if (Array.isArray(estadoObj.encomendasMP)) {
-        const antesEmp = estadoObj.encomendasMP.length;
-        estadoObj.encomendasMP = estadoObj.encomendasMP.filter(e => {
-          if ((isC187(e.material) || isC187(e.code)) && isTargetOrder(e.encomenda)) {
-            return false;
-          }
-          return true;
-        });
-        if (estadoObj.encomendasMP.length !== antesEmp) alterou = true;
-      }
-
-      if (Array.isArray(estadoObj.materiais)) {
-        estadoObj.materiais.forEach(m => {
-          if (isC187(m.nome)) {
-            const pedidos = (estadoObj.reservas || []).filter(r => r.matId === m.id && (Number(r.qtdAChegar) || 0) > 0);
-            const novaChegar = pedidos.length > 0
-              ? Math.round(pedidos.reduce((s, p) => s + (Number(p.qtdAChegar) || 0), 0) * 100) / 100
-              : 0;
-            if (somarExpressaoChegar(m.chegar) !== novaChegar) {
-              m.chegar = novaChegar;
-              alterou = true;
-            }
-          }
-        });
-
-        const antesMats = estadoObj.materiais.length;
-        estadoObj.materiais = estadoObj.materiais.filter(m => {
-          if (!isC187(m.nome)) return true;
-          const temRes = (estadoObj.reservas || []).some(r => r.matId === m.id && ((Number(r.qtdReservada) || 0) > 0 || (Number(r.qtdAChegar) || 0) > 0));
-          const temFisico = (Number(m.fisico) || 0) > 0;
-          const temChegar = somarExpressaoChegar(m.chegar) > 0;
-          return temRes || temFisico || temChegar;
-        });
-        if (estadoObj.materiais.length !== antesMats) alterou = true;
-      }
-
-      if (alterou) {
-        estadoObj.updatedAt = Math.max(Date.now(), LIMPEZA_C187_TS);
-      }
-      return alterou;
+    function aplicarLimpezaSolicitadaC187() {
+      return false;
     }
 
     function normalizarEstadoArmazem(rawObj) {
