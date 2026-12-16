@@ -192,6 +192,30 @@
     </div>
   </div>
 
+  <!-- MODAL: IMPORTAR / COLAR ENCOMENDAS DE MP EM LOTE -->
+  <div id="emp-import-modal" class="no-print fixed inset-0 z-40 hidden bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 space-y-4 border border-slate-200">
+      <div class="flex justify-between items-center border-b border-slate-200 pb-3">
+        <h3 class="text-lg font-bold text-slate-900">&#128229; Restaurar / Colar Várias Encomendas de MP</h3>
+        <button type="button" onclick="toggleModal('emp-import-modal', false)" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2 py-1 rounded-lg cursor-pointer">&#10005;</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Cola abaixo uma linha por encomenda no formato:<br>
+        <strong class="text-slate-900">Material | Referência | Necessária | Stock | A Encomendar | N.º Encomenda</strong> (separado por <code class="font-mono bg-slate-100 px-1 rounded">|</code>, <code class="font-mono bg-slate-100 px-1 rounded">;</code> ou Tab do Excel).
+      </p>
+      <textarea
+        id="emp-import-area"
+        rows="8"
+        placeholder="Exemplo:&#10;B111 (HPL 0.8mm) | 01032280 | 6 | 2 | 4 | 100704&#10;Aglomerado 19mm | 01025044 | 6 | 0 | 6 | 100704&#10;Orla B111 23*2 mm | ORLA232 | 100 | 0 | 100 | 100704"
+        class="w-full font-mono text-xs bg-slate-50 border border-slate-300 rounded-xl p-3 focus:outline-none focus:border-blue-600"
+      ></textarea>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="toggleModal('emp-import-modal', false)" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-100 cursor-pointer">Cancelar</button>
+        <button type="button" onclick="importarEncomendasMPDeTexto()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm cursor-pointer">Restaurar Encomendas na Lista</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: DETALHES DE RESERVADO / A CHEGAR POR MATERIAL -->
   <div id="arm-detalhe-modal" class="no-print fixed inset-0 z-40 hidden bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4 border border-slate-200 max-h-[92vh] overflow-y-auto">
@@ -1923,10 +1947,16 @@
               Encomenda de Matéria-Prima
             </h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              Usa <strong>Agrupar Mesmo Material</strong> para juntar todas as linhas do mesmo material num único pedido e volta a clicar para <strong>Separar por Encomenda</strong>. Cada linha vai buscar o <strong>Stock (Físico)</strong> real do <strong>Armazém</strong>.
+              Usa <strong>Agrupar Mesmo Material</strong> para juntar todas as linhas do mesmo material num único pedido e volta a clicar para <strong>Separar por Encomenda</strong>. Podes também usar <strong>Recuperar do Armazém</strong> ou <strong>Colar Encomendas</strong> para restaurar linhas impressas.
             </p>
           </div>
           <div class="no-print flex flex-wrap items-center gap-2">
+            <button type="button" onclick="recuperarEncomendasMPDoArmazem()" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-extrabold shadow-xs cursor-pointer" title="Restaurar encomendas ativas que estejam no Armazém">
+              &#8634; Recuperar do Armazém
+            </button>
+            <button type="button" onclick="toggleModal('emp-import-modal', true)" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold shadow-xs cursor-pointer">
+              &#128229; Colar Encomendas
+            </button>
             <button type="button" id="btn-agrupar-mp" onclick="alternarAgrupamentoEncomendasMP()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-xs cursor-pointer">
               &#128257; Agrupar Mesmo Material
             </button>
@@ -6068,17 +6098,18 @@
         r => (Number(r.qtdReservada) || 0) > 0 || (Number(r.qtdAChegar) || 0) > 0
       );
 
+      // Deduplicação segura: usa apenas o ID único da linha para nunca apagar encomendas distintas
       const empBrutas = Array.isArray(src.encomendasMP) ? src.encomendasMP : [];
       const empMap = new Map();
       empBrutas.forEach((e, idx) => {
         if (!e || !e.material) return;
-        const chaveEmp = e.optKey
-          ? String(e.optKey)
-          : `${String(e.material).trim().toLowerCase()}__${String(e.encomenda || "S/ENC").trim().toUpperCase()}__${String(e.id || idx)}`;
+        const chaveEmp = e.id
+          ? String(e.id)
+          : `${String(e.material).trim().toLowerCase()}__${String(e.encomenda || "S/ENC").trim().toUpperCase()}__${idx}`;
         if (!empMap.has(chaveEmp)) {
           empMap.set(chaveEmp, {
             ...e,
-            id: String(e.id || `emp_${idx}`),
+            id: String(e.id || `emp_${Date.now()}_${idx}`),
             encomenda: String(e.encomenda || "S/ENC").trim().toUpperCase() || "S/ENC"
           });
         }
@@ -7501,6 +7532,122 @@
       sincronizarCampoChegarComPedidos(matArm.id);
     }
 
+    function recuperarEncomendasMPDoArmazem() {
+      if (!Array.isArray(armazemDados.reservas) || armazemDados.reservas.length === 0) {
+        mostrarToast("Não existem reservas ativas no Armazém para recuperar.");
+        return;
+      }
+      if (!Array.isArray(armazemDados.encomendasMP)) {
+        armazemDados.encomendasMP = [];
+      }
+      if (modoAgrupadoMP) {
+        alternarAgrupamentoEncomendasMP();
+      }
+
+      let recuperadas = 0;
+      armazemDados.reservas.forEach(r => {
+        const matNome = String(r.matNome || "").trim();
+        const encNum = String(r.orderNum || "S/ENC").trim().toUpperCase();
+        if (!matNome) return;
+
+        const jaExiste = armazemDados.encomendasMP.some(e =>
+          String(e.material || "").trim().toLowerCase() === matNome.toLowerCase() &&
+          String(e.encomenda || "").trim().toUpperCase() === encNum
+        );
+        if (!jaExiste) {
+          const matArm = armazemDados.materiais.find(m => m.id === r.matId);
+          const stk = matArm ? (Number(matArm.fisico) || 0) : 0;
+          const nec = Number(r.qtdReservada) || Number(r.qtdAChegar) || 0;
+          const aEnc = Number(r.qtdAChegar) || Math.max(0, Math.round((nec - stk) * 100) / 100);
+
+          const catMatch = catalogoRefs.find(c => matNome.toUpperCase().includes(c.code.toUpperCase()));
+          armazemDados.encomendasMP.push({
+            id: "emp_rec_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
+            matArmId: r.matId,
+            code: catMatch ? catMatch.code : matNome.split(" ")[0],
+            material: matNome,
+            referencia: (catMatch && catMatch.refSage) ? catMatch.refSage : "-",
+            qtdNecessaria: nec,
+            stock: stk,
+            qtdAEncomendar: aEnc,
+            encomendarManual: true,
+            unidade: r.unidade || "placas",
+            encomenda: encNum,
+            data: formatarDataHoraAtual()
+          });
+          recuperadas++;
+        }
+      });
+
+      if (recuperadas > 0) {
+        salvarArmazem();
+        mostrarToast(`${recuperadas} encomenda(s) recuperada(s) do Armazém!`);
+      } else {
+        mostrarToast("Todas as reservas do Armazém já estão na lista.");
+      }
+    }
+
+    function importarEncomendasMPDeTexto() {
+      const area = document.getElementById("emp-import-area");
+      const raw = (area ? area.value : "").trim();
+      if (!raw) {
+        mostrarToast("Cola primeiro as linhas das encomendas.");
+        return;
+      }
+
+      if (modoAgrupadoMP) {
+        alternarAgrupamentoEncomendasMP();
+      }
+      if (!Array.isArray(armazemDados.encomendasMP)) {
+        armazemDados.encomendasMP = [];
+      }
+
+      const linhas = raw.split(/\r?\n/);
+      let importadas = 0;
+
+      linhas.forEach((linha, idx) => {
+        const cols = linha.split(/\||\t|;/).map(c => c.trim()).filter(c => c !== "");
+        if (cols.length >= 2) {
+          const material = cols[0];
+          const referencia = (cols[1] || "-").toUpperCase();
+          const qtdNecessaria = cols[2] !== undefined ? (parseFloat(cols[2].replace(",", ".")) || 0) : 0;
+          const stock = cols[3] !== undefined ? (parseFloat(cols[3].replace(",", ".")) || 0) : 0;
+          const qtdAEncomendar = cols[4] !== undefined
+            ? (parseFloat(cols[4].replace(",", ".")) || 0)
+            : Math.max(0, Math.round((qtdNecessaria - stock) * 100) / 100);
+          const encomenda = (cols[5] || "S/ENC").toUpperCase();
+          const matLow = material.toLowerCase();
+          const unidade = (matLow.includes("orla") || matLow.includes("linoleo") || matLow.includes("linóleo")) ? "mts" : "placas";
+
+          const novaLinha = {
+            id: "emp_imp_" + Date.now() + "_" + idx + "_" + Math.floor(Math.random() * 1000),
+            code: material.split(" ")[0].toUpperCase(),
+            material,
+            referencia,
+            qtdNecessaria,
+            stock,
+            qtdAEncomendar,
+            encomendarManual: true,
+            unidade,
+            encomenda,
+            data: formatarDataHoraAtual()
+          };
+          armazemDados.encomendasMP.push(novaLinha);
+          sincronizarLinhaEncomendaMPComArmazem(novaLinha, false);
+          importadas++;
+        }
+      });
+
+      if (importadas > 0) {
+        area.value = "";
+        toggleModal("emp-import-modal", false);
+        salvarArmazem();
+        mostrarToast(`${importadas} encomenda(s) restaurada(s) e sincronizada(s) com o Armazém!`);
+      } else {
+        mostrarToast("Não foram detetadas linhas válidas.");
+      }
+    }
+
     function construirItensOtimizacaoParaMP(resultadosPorCamada) {
       const orderNumRaw = (document.getElementById("opt-order-num").value || "").trim().toUpperCase();
       const encomenda = orderNumRaw || "S/ENC";
@@ -7661,7 +7808,9 @@
       }
 
       info.itensGerados.forEach(novo => {
-        const existente = armazemDados.encomendasMP.find(e => e.optKey === novo.optKey);
+        const existente = novo.encomenda !== "S/ENC"
+          ? armazemDados.encomendasMP.find(e => e.optKey === novo.optKey)
+          : null;
         const matArmExistente = encontrarMaterialArmazemPorEncomendaMP(novo.code, "", novo.material);
         const stockAtual = matArmExistente ? (Number(matArmExistente.fisico) || 0) : (existente ? (Number(existente.stock) || 0) : 0);
 
@@ -8267,7 +8416,7 @@
         tbody.innerHTML = `
           <tr>
             <td colspan="8" class="py-8 px-4 text-center text-slate-500 text-xs sm:text-sm">
-              Ainda não existem encomendas de matéria-prima registadas. Otimiza um material e clica em <strong>Enviar p/ Encomenda de MP &amp; Armazém</strong>, ou adiciona acima.
+              Ainda não existem encomendas de matéria-prima registadas. Otimiza um material e clica em <strong>Enviar p/ Encomenda de MP &amp; Armazém</strong>, ou usa <strong>Recuperar do Armazém</strong> / <strong>Colar Encomendas</strong>.
             </td>
           </tr>
         `;
