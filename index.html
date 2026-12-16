@@ -216,6 +216,77 @@
     </div>
   </div>
 
+  <!-- MODAL: IMPORTAR FOLHAS / IMPRESSÕES DAS OTIMIZAÇÕES (PDF / FOTOS / TEXTO) -->
+  <div id="emp-opt-sheets-modal" class="no-print fixed inset-0 z-40 hidden bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full p-6 space-y-4 border border-slate-200 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900">&#128196; Importar Impressões / Planos de Otimização</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Carrega os PDFs, fotos das folhas impressas, ficheiros de texto ou cola o texto das otimizações para restaurar as encomendas de MP.</p>
+        </div>
+        <button type="button" onclick="toggleModal('emp-opt-sheets-modal', false)" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2 py-1 rounded-lg cursor-pointer">&#10005;</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end bg-amber-50/70 p-3.5 rounded-xl border border-amber-200">
+        <div class="sm:col-span-4">
+          <label for="opt-imp-default-enc" class="block text-xs font-extrabold text-amber-950 mb-1">N.º Encomenda Padrão (se não vier na folha)</label>
+          <input type="text" id="opt-imp-default-enc" oninput="analisarTextoFolhasOtimizacao()" placeholder="Ex: 100704" class="w-full font-mono font-extrabold uppercase bg-white border border-amber-300 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-amber-600">
+        </div>
+        <div class="sm:col-span-8">
+          <label class="block text-xs font-extrabold text-amber-950 mb-1">Selecionar Ficheiros das Impressões (PDF, Fotos JPG/PNG, TXT, CSV)</label>
+          <label class="flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-extrabold cursor-pointer shadow-xs transition">
+            <span>&#128194; Escolher Ficheiros (podes selecionar vários)</span>
+            <input type="file" id="opt-imp-files-input" multiple accept=".pdf,.txt,.csv,.html,.htm,image/*" onchange="aoSelecionarFicheirosOtimizacao(event)" class="hidden">
+          </label>
+        </div>
+      </div>
+
+      <div id="opt-imp-status" class="hidden p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-blue-950"></div>
+
+      <div class="space-y-1.5">
+        <label for="opt-imp-text-area" class="block text-xs font-bold text-slate-700">Ou cola aqui o texto copiado das folhas de otimização (também lê automaticamente cada linha):</label>
+        <textarea
+          id="opt-imp-text-area"
+          rows="5"
+          oninput="analisarTextoFolhasOtimizacao()"
+          placeholder="Exemplos que o leitor reconhece automaticamente:&#10;Enc. 100704 | B111 (HPL) - 4 placas | Aglomerado 19mm - 4 placas | Orla B111 23*2 mm: 100 m&#10;ou texto copiado diretamente da impressão A4 deste otimizador..."
+          class="w-full font-mono text-xs bg-slate-50 border border-slate-300 rounded-xl p-3 focus:outline-none focus:border-blue-600"
+        ></textarea>
+      </div>
+
+      <!-- Pré-visualização das linhas detetadas -->
+      <div id="opt-imp-preview-wrap" class="hidden space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-slate-900">Linhas detetadas (<span id="opt-imp-count">0</span>) — podes ajustar antes de confirmar:</span>
+          <button type="button" onclick="limparPreviewOtimizacoes()" class="text-[11px] font-bold text-rose-700 hover:underline cursor-pointer">Limpar</button>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 uppercase text-[10px] border-b border-slate-200">
+                <th class="py-2 px-2.5">Material</th>
+                <th class="py-2 px-2.5">Ref.</th>
+                <th class="py-2 px-2.5 text-right">Necess.</th>
+                <th class="py-2 px-2.5 text-right">Stock</th>
+                <th class="py-2 px-2.5 text-right">A Encomendar</th>
+                <th class="py-2 px-2.5">Encomenda</th>
+                <th class="py-2 px-2.5 text-right"></th>
+              </tr>
+            </thead>
+            <tbody id="opt-imp-preview-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <button type="button" onclick="toggleModal('emp-opt-sheets-modal', false)" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-100 cursor-pointer">Cancelar</button>
+        <button type="button" onclick="confirmarImportacaoFolhasOtimizacao()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer">
+          &#10003; Restaurar Todas na Encomenda de MP
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: DETALHES DE RESERVADO / A CHEGAR POR MATERIAL -->
   <div id="arm-detalhe-modal" class="no-print fixed inset-0 z-40 hidden bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4 border border-slate-200 max-h-[92vh] overflow-y-auto">
@@ -1947,10 +2018,13 @@
               Encomenda de Matéria-Prima
             </h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              Usa <strong>Agrupar Mesmo Material</strong> para juntar todas as linhas do mesmo material num único pedido e volta a clicar para <strong>Separar por Encomenda</strong>. Podes também usar <strong>Recuperar do Armazém</strong> ou <strong>Colar Encomendas</strong> para restaurar linhas impressas.
+              Carrega em <strong>Importar Folhas de Otimização</strong> para ler os PDFs ou fotos das impressões que tiraste, ou usa <strong>Agrupar Mesmo Material</strong> / <strong>Separar por Encomenda</strong> para consolidar pedidos.
             </p>
           </div>
           <div class="no-print flex flex-wrap items-center gap-2">
+            <button type="button" onclick="abrirModalImportarOtimizacoes()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold shadow-xs cursor-pointer">
+              &#128196; Importar Folhas de Otimização
+            </button>
             <button type="button" onclick="recuperarEncomendasMPDoArmazem()" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-extrabold shadow-xs cursor-pointer" title="Restaurar encomendas ativas que estejam no Armazém">
               &#8634; Recuperar do Armazém
             </button>
@@ -2203,7 +2277,7 @@
             <tbody id="emp-tbody" class="divide-y divide-slate-200">
               <tr>
                 <td colspan="8" class="py-8 px-4 text-center text-slate-500 text-xs sm:text-sm">
-                  Ainda não existem encomendas de matéria-prima registadas. Otimiza um material e clica em <strong>Enviar p/ Encomenda de MP &amp; Armazém</strong>, ou adiciona acima.
+                  Ainda não existem encomendas de matéria-prima registadas. Otimiza um material e clica em <strong>Enviar p/ Encomenda de MP &amp; Armazém</strong>, ou usa <strong>Importar Folhas de Otimização</strong>.
                 </td>
               </tr>
             </tbody>
@@ -7648,6 +7722,366 @@
       }
     }
 
+    // =================================================================
+    // IMPORTADOR DE FOLHAS / IMPRESSÕES DE OTIMIZAÇÃO (PDF / FOTO / TEXTO)
+    // =================================================================
+    let linhasPreviewOtimizacao = [];
+
+    function abrirModalImportarOtimizacoes() {
+      linhasPreviewOtimizacao = [];
+      const txtEl = document.getElementById("opt-imp-text-area");
+      const fileEl = document.getElementById("opt-imp-files-input");
+      const stEl = document.getElementById("opt-imp-status");
+      if (txtEl) txtEl.value = "";
+      if (fileEl) fileEl.value = "";
+      if (stEl) stEl.classList.add("hidden");
+      renderizarPreviewOtimizacoes();
+      toggleModal("emp-opt-sheets-modal", true);
+    }
+
+    function limparPreviewOtimizacoes() {
+      linhasPreviewOtimizacao = [];
+      const txtEl = document.getElementById("opt-imp-text-area");
+      const fileEl = document.getElementById("opt-imp-files-input");
+      if (txtEl) txtEl.value = "";
+      if (fileEl) fileEl.value = "";
+      renderizarPreviewOtimizacoes();
+    }
+
+    function carregarScriptExterno(src) {
+      return new Promise((resolve, reject) => {
+        if (document.querySelector(`script[src="${src}"]`)) {
+          resolve();
+          return;
+        }
+        const s = document.createElement("script");
+        s.src = src;
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error("Falha ao carregar " + src));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function extrairTextoDePDF(file) {
+      await carregarScriptExterno("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const buf = await file.arrayBuffer();
+      const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+      let textoTotal = "";
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const strings = content.items.map(it => it.str);
+        textoTotal += strings.join(" ") + "\n";
+      }
+      return textoTotal;
+    }
+
+    async function extrairTextoDeImagem(file) {
+      await carregarScriptExterno("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
+      const res = await window.Tesseract.recognize(file, "por");
+      return (res && res.data && res.data.text) ? res.data.text : "";
+    }
+
+    async function aoSelecionarFicheirosOtimizacao(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+
+      const stEl = document.getElementById("opt-imp-status");
+      const txtEl = document.getElementById("opt-imp-text-area");
+      if (stEl) {
+        stEl.classList.remove("hidden");
+        stEl.textContent = `A ler ${files.length} ficheiro(s)... aguarda um momento.`;
+      }
+
+      let textoAcumulado = (txtEl ? txtEl.value : "").trim();
+
+      for (const f of files) {
+        const nomeLow = f.name.toLowerCase();
+        const encNomeFicheiro = (f.name.match(/\b([16]00\d{2,6})\b/) || [])[1] || "";
+        let extraido = "";
+
+        try {
+          if (nomeLow.endsWith(".pdf") || f.type === "application/pdf") {
+            extraido = await extrairTextoDePDF(f);
+          } else if (f.type.startsWith("image/")) {
+            if (stEl) stEl.textContent = `A ler texto da foto "${f.name}" (OCR)...`;
+            extraido = await extrairTextoDeImagem(f);
+          } else {
+            extraido = await f.text();
+          }
+        } catch (err) {
+          console.error("Erro ao ler ficheiro:", f.name, err);
+        }
+
+        if (extraido.trim()) {
+          const cabecalhoFicheiro = encNomeFicheiro ? `\n--- Ficheiro: ${f.name} (Enc. ${encNomeFicheiro}) ---\n` : `\n--- Ficheiro: ${f.name} ---\n`;
+          textoAcumulado += cabecalhoFicheiro + extraido.trim() + "\n";
+        }
+      }
+
+      if (txtEl) txtEl.value = textoAcumulado.trim();
+      analisarTextoFolhasOtimizacao();
+
+      if (stEl) {
+        stEl.textContent = `Leitura concluída (${files.length} ficheiro(s)). Confirma ou ajusta as linhas abaixo.`;
+      }
+    }
+
+    function analisarTextoFolhasOtimizacao() {
+      const txtEl = document.getElementById("opt-imp-text-area");
+      const raw = (txtEl ? txtEl.value : "").trim();
+      const encPadrao = (document.getElementById("opt-imp-default-enc")?.value || "").trim().toUpperCase() || "S/ENC";
+
+      if (!raw) {
+        linhasPreviewOtimizacao = [];
+        renderizarPreviewOtimizacoes();
+        return;
+      }
+
+      const linhas = raw.split(/\r?\n/);
+      const detetadas = [];
+      let encCorrente = encPadrao;
+
+      linhas.forEach(linha => {
+        const clean = linha.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        if (!clean) return;
+
+        const mEnc = clean.match(/(?:ENC(?:\.|OMENDA)?\s*[:#-]?\s*)([A-Z0-9-]{4,12})/i) || clean.match(/\b([16]00\d{2,6})\b/);
+        if (mEnc && mEnc[1]) {
+          encCorrente = mEnc[1].toUpperCase();
+        }
+
+        const mPlanoOpt = clean.match(/(HPL|Melamina|MDF|Aglomerado|Contraface|Lin[oó]leo)\s*[•·-]\s*PLACA\s*\d+\s*\/\s*(\d+)\s+(.+?)(?:\s*—|\s*Placa-Mãe|$)/i);
+        if (mPlanoOpt) {
+          const tipoMat = mPlanoOpt[1];
+          const totalPlacas = parseInt(mPlanoOpt[2], 10) || 1;
+          const tituloBruto = mPlanoOpt[3].trim();
+          const codePart = tituloBruto.split(/[•·(]/)[0].trim().toUpperCase();
+          const catMatch = catalogoRefs.find(r => r.code.toUpperCase() === codePart && r.material.toLowerCase() === tipoMat.toLowerCase()) ||
+            catalogoRefs.find(r => r.code.toUpperCase() === codePart);
+          const nomeFinal = `${codePart || tipoMat} (${tipoMat})`;
+
+          const jaExiste = detetadas.find(d => d.material.toLowerCase() === nomeFinal.toLowerCase() && d.encomenda === encCorrente);
+          if (!jaExiste) {
+            const matArm = encontrarMaterialArmazemPorEncomendaMP(codePart, ` (${tipoMat})`, nomeFinal);
+            const stk = matArm ? (Number(matArm.fisico) || 0) : 0;
+            detetadas.push({
+              code: codePart || tipoMat.toUpperCase(),
+              material: nomeFinal,
+              referencia: (catMatch && catMatch.refSage) ? catMatch.refSage : "-",
+              qtdNecessaria: totalPlacas,
+              stock: stk,
+              qtdAEncomendar: Math.max(0, totalPlacas - stk),
+              unidade: "placas",
+              encomenda: encCorrente
+            });
+          }
+          return;
+        }
+
+        const mRoloOpt = clean.match(/ROLO\s+LIN[OÓ]LEO\s*[•·-]\s*(\d+(?:[.,]\d+)?)\s*m/i);
+        if (mRoloOpt) {
+          const mts = parseFloat(mRoloOpt[1].replace(",", ".")) || 0;
+          if (mts > 0) {
+            const nomeLin = "Linóleo (Rolo 1830mm)";
+            const matArm = encontrarMaterialArmazemPorEncomendaMP("LINOLEO", "", nomeLin);
+            const stk = matArm ? (Number(matArm.fisico) || 0) : 0;
+            detetadas.push({
+              code: "LINOLEO",
+              material: nomeLin,
+              referencia: "-",
+              qtdNecessaria: mts,
+              stock: stk,
+              qtdAEncomendar: Math.max(0, Math.round((mts - stk) * 100) / 100),
+              unidade: "mts",
+              encomenda: encCorrente
+            });
+          }
+          return;
+        }
+
+        const mOrlaOpt = clean.match(/Orla(?:\s*\(1x\))?\s*(\d+(?:[.,]\d+)?)\s*[×x*]\s*(\d+(?:[.,]\d+)?)\s*mm.*?(\d+(?:[.,]\d+)?)\s*m\b/i);
+        if (mOrlaOpt) {
+          const alt = mOrlaOpt[1].replace(",", ".");
+          const esp = mOrlaOpt[2].replace(",", ".");
+          const mts = parseFloat(mOrlaOpt[3].replace(",", ".")) || 0;
+          if (mts > 0) {
+            const nomeOrla = `Orla ${alt}*${esp} mm`;
+            const matArm = encontrarMaterialArmazemPorEncomendaMP(nomeOrla, "", nomeOrla);
+            const stk = matArm ? (Number(matArm.fisico) || 0) : 0;
+            detetadas.push({
+              code: `ORLA ${alt}*${esp}`,
+              material: nomeOrla,
+              referencia: "-",
+              qtdNecessaria: mts,
+              stock: stk,
+              qtdAEncomendar: Math.max(0, Math.round((mts - stk) * 100) / 100),
+              unidade: "mts",
+              encomenda: encCorrente
+            });
+          }
+          return;
+        }
+
+        if (clean.includes("|") || clean.includes(";") || linha.includes("\t")) {
+          const cols = linha.split(/\||\t|;/).map(c => c.trim()).filter(Boolean);
+          if (cols.length >= 2) {
+            const matTxt = cols[0];
+            const nums = cols.slice(1).map(c => parseFloat(c.replace(",", "."))).filter(n => !isNaN(n));
+            const refCol = cols.find((c, idx) => idx > 0 && /^[A-Z0-9-]{4,}$/i.test(c) && !/^\d+(?:[.,]\d+)?$/.test(c));
+            const encCol = cols.find((c, idx) => idx > 0 && /^[16]00\d{2,6}$/.test(c));
+            const nec = nums[0] || 0;
+            const stk = nums.length >= 3 ? nums[1] : 0;
+            const aEnc = nums.length >= 3 ? nums[2] : (nums.length === 2 ? nums[1] : nec);
+
+            if (matTxt && (nec > 0 || aEnc > 0)) {
+              const codeGuess = matTxt.split(/[\s(]/)[0].toUpperCase();
+              const catMatch = catalogoRefs.find(r => r.code.toUpperCase() === codeGuess);
+              detetadas.push({
+                code: codeGuess,
+                material: matTxt,
+                referencia: (refCol || (catMatch && catMatch.refSage) || "-").toUpperCase(),
+                qtdNecessaria: nec || aEnc,
+                stock: stk,
+                qtdAEncomendar: aEnc,
+                unidade: matTxt.toLowerCase().includes("orla") || matTxt.toLowerCase().includes("linoleo") ? "mts" : "placas",
+                encomenda: (encCol || encCorrente).toUpperCase()
+              });
+            }
+          }
+          return;
+        }
+
+        const mLivre = clean.match(/^([A-Z0-9][A-Z0-9\s._/-]{1,35}?)\s*[-:=]?\s*(\d+(?:[.,]\d+)?)\s*(placas?|folhas?|mts?|metros?|m)\b/i);
+        if (mLivre) {
+          const matNome = mLivre[1].trim();
+          const qtd = parseFloat(mLivre[2].replace(",", ".")) || 0;
+          const unRaw = mLivre[3].toLowerCase();
+          const unidade = (unRaw.startsWith("m")) ? "mts" : "placas";
+          if (matNome && qtd > 0) {
+            const codeGuess = matNome.split(/[\s(]/)[0].toUpperCase();
+            const catMatch = catalogoRefs.find(r => r.code.toUpperCase() === codeGuess);
+            const matArm = encontrarMaterialArmazemPorEncomendaMP(codeGuess, "", matNome);
+            const stk = matArm ? (Number(matArm.fisico) || 0) : 0;
+            detetadas.push({
+              code: codeGuess,
+              material: matNome,
+              referencia: (catMatch && catMatch.refSage) ? catMatch.refSage : "-",
+              qtdNecessaria: qtd,
+              stock: stk,
+              qtdAEncomendar: Math.max(0, Math.round((qtd - stk) * 100) / 100),
+              unidade,
+              encomenda: encCorrente
+            });
+          }
+        }
+      });
+
+      linhasPreviewOtimizacao = detetadas;
+      renderizarPreviewOtimizacoes();
+    }
+
+    function atualizarCampoPreviewOtimizacao(idx, campo, valor) {
+      const item = linhasPreviewOtimizacao[idx];
+      if (!item) return;
+      if (campo === "qtdNecessaria" || campo === "stock" || campo === "qtdAEncomendar") {
+        item[campo] = Math.max(0, parseFloat(valor) || 0);
+        if (campo === "qtdNecessaria" || campo === "stock") {
+          item.qtdAEncomendar = Math.max(0, Math.round((item.qtdNecessaria - item.stock) * 100) / 100);
+          renderizarPreviewOtimizacoes();
+        }
+      } else if (campo === "referencia" || campo === "encomenda") {
+        item[campo] = String(valor || "").trim().toUpperCase();
+      } else {
+        item[campo] = String(valor || "").trim();
+      }
+    }
+
+    function removerLinhaPreviewOtimizacao(idx) {
+      linhasPreviewOtimizacao.splice(idx, 1);
+      renderizarPreviewOtimizacoes();
+    }
+
+    function renderizarPreviewOtimizacoes() {
+      const wrap = document.getElementById("opt-imp-preview-wrap");
+      const tbody = document.getElementById("opt-imp-preview-tbody");
+      const countEl = document.getElementById("opt-imp-count");
+      if (!wrap || !tbody) return;
+
+      if (countEl) countEl.textContent = linhasPreviewOtimizacao.length;
+      if (linhasPreviewOtimizacao.length === 0) {
+        wrap.classList.add("hidden");
+        tbody.innerHTML = "";
+        return;
+      }
+
+      wrap.classList.remove("hidden");
+      tbody.innerHTML = linhasPreviewOtimizacao.map((it, idx) => `
+        <tr>
+          <td class="py-1.5 px-2">
+            <input type="text" value="${escapeHtml(it.material)}" onchange="atualizarCampoPreviewOtimizacao(${idx}, 'material', this.value)" class="w-full font-bold bg-slate-50 border border-slate-300 rounded px-2 py-1 text-xs">
+          </td>
+          <td class="py-1.5 px-2">
+            <input type="text" value="${escapeHtml(it.referencia)}" onchange="atualizarCampoPreviewOtimizacao(${idx}, 'referencia', this.value)" class="w-24 font-mono font-bold uppercase bg-amber-50 border border-amber-200 rounded px-2 py-1 text-xs">
+          </td>
+          <td class="py-1.5 px-2 text-right">
+            <input type="number" step="any" value="${it.qtdNecessaria}" onchange="atualizarCampoPreviewOtimizacao(${idx}, 'qtdNecessaria', this.value)" class="w-16 text-right font-mono font-bold bg-slate-50 border border-slate-300 rounded px-1.5 py-1 text-xs">
+          </td>
+          <td class="py-1.5 px-2 text-right">
+            <input type="number" step="any" value="${it.stock}" onchange="atualizarCampoPreviewOtimizacao(${idx}, 'stock', this.value)" class="w-16 text-right font-mono font-bold bg-emerald-50 border border-emerald-300 rounded px-1.5 py-1 text-xs">
+          </td>
+          <td class="py-1.5 px-2 text-right">
+            <input type="number" step="any" value="${it.qtdAEncomendar}" onchange="atualizarCampoPreviewOtimizacao(${idx}, 'qtdAEncomendar', this.value)" class="w-16 text-right font-mono font-black bg-blue-50 border border-blue-300 rounded px-1.5 py-1 text-xs">
+          </td>
+          <td class="py-1.5 px-2">
+            <input type="text" value="${escapeHtml(it.encomenda)}" onchange="atualizarCampoPreviewOtimizacao(${idx}, 'encomenda', this.value)" class="w-24 font-mono font-extrabold uppercase bg-slate-50 border border-slate-300 rounded px-2 py-1 text-xs">
+          </td>
+          <td class="py-1.5 px-2 text-right">
+            <button type="button" onclick="removerLinhaPreviewOtimizacao(${idx})" class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold cursor-pointer">&#10005;</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function confirmarImportacaoFolhasOtimizacao() {
+      if (linhasPreviewOtimizacao.length === 0) {
+        mostrarToast("Não existem linhas detetadas para importar.");
+        return;
+      }
+
+      if (modoAgrupadoMP) {
+        alternarAgrupamentoEncomendasMP();
+      }
+      if (!Array.isArray(armazemDados.encomendasMP)) {
+        armazemDados.encomendasMP = [];
+      }
+
+      linhasPreviewOtimizacao.forEach((it, idx) => {
+        const novaLinha = {
+          id: "emp_opt_" + Date.now() + "_" + idx + "_" + Math.floor(Math.random() * 10000),
+          code: it.code || it.material.split(" ")[0].toUpperCase(),
+          material: it.material,
+          referencia: it.referencia || "-",
+          qtdNecessaria: Number(it.qtdNecessaria) || 0,
+          stock: Number(it.stock) || 0,
+          qtdAEncomendar: Number(it.qtdAEncomendar) || 0,
+          encomendarManual: true,
+          unidade: it.unidade || "placas",
+          encomenda: (it.encomenda || "S/ENC").toUpperCase(),
+          data: formatarDataHoraAtual()
+        };
+        armazemDados.encomendasMP.unshift(novaLinha);
+        sincronizarLinhaEncomendaMPComArmazem(novaLinha, false);
+      });
+
+      const total = linhasPreviewOtimizacao.length;
+      linhasPreviewOtimizacao = [];
+      salvarArmazem();
+      toggleModal("emp-opt-sheets-modal", false);
+      mostrarToast(`${total} encomenda(s) restaurada(s) a partir das folhas de otimização!`);
+    }
+
     function construirItensOtimizacaoParaMP(resultadosPorCamada) {
       const orderNumRaw = (document.getElementById("opt-order-num").value || "").trim().toUpperCase();
       const encomenda = orderNumRaw || "S/ENC";
@@ -8416,7 +8850,7 @@
         tbody.innerHTML = `
           <tr>
             <td colspan="8" class="py-8 px-4 text-center text-slate-500 text-xs sm:text-sm">
-              Ainda não existem encomendas de matéria-prima registadas. Otimiza um material e clica em <strong>Enviar p/ Encomenda de MP &amp; Armazém</strong>, ou usa <strong>Recuperar do Armazém</strong> / <strong>Colar Encomendas</strong>.
+              Ainda não existem encomendas de matéria-prima registadas. Otimiza um material e clica em <strong>Enviar p/ Encomenda de MP &amp; Armazém</strong>, ou usa <strong>Importar Folhas de Otimização</strong>.
             </td>
           </tr>
         `;
