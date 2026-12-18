@@ -2518,6 +2518,7 @@
               materiais: Array.isArray(limpo.materiais) ? limpo.materiais : [],
               reservas: Array.isArray(limpo.reservas) ? limpo.reservas : [],
               historicoIduna: Array.isArray(limpo.historicoIduna) ? limpo.historicoIduna : [],
+              historicoPermanente: Array.isArray(limpo.historicoPermanente) ? limpo.historicoPermanente : [],
               encomendasMP: Array.isArray(limpo.encomendasMP) ? limpo.encomendasMP : [],
               encomendasMPOriginais: Array.isArray(limpo.encomendasMPOriginais) ? limpo.encomendasMPOriginais : null,
               updatedAt: ts
@@ -6000,6 +6001,7 @@
       materiais: [],
       reservas: [],
       historicoIduna: [],
+      historicoPermanente: [],
       encomendasMP: [],
       encomendasMPOriginais: null,
       updatedAt: 0
@@ -6201,6 +6203,7 @@
         materiais: materiaisLimpos,
         reservas: reservasLimpas,
         historicoIduna: Array.from(histMap.values()),
+        historicoPermanente: Array.isArray(src.historicoPermanente) ? src.historicoPermanente : [],
         encomendasMP: Array.from(empMap.values()),
         encomendasMPOriginais: Array.isArray(src.encomendasMPOriginais) ? src.encomendasMPOriginais : null,
         updatedAt: Number(src.updatedAt) || Date.now()
@@ -6300,24 +6303,26 @@
       }
     };
 
-    function mudarSubvistaArmazem(vista) {
+   function mudarSubvistaArmazem(vista) {
       armazemSubvistaAtual = vista;
       const viewMat = document.getElementById("arm-view-material");
       const viewEnc = document.getElementById("arm-view-encomenda");
+      const viewHist = document.getElementById("arm-view-historico");
       const btnMat = document.getElementById("btn-arm-sub-material");
       const btnEnc = document.getElementById("btn-arm-sub-encomenda");
+      const btnHist = document.getElementById("btn-arm-sub-historico");
 
-      if (vista === "material") {
-        viewMat.classList.remove("hidden");
-        viewEnc.classList.add("hidden");
-        btnMat.className = "px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold cursor-pointer";
-        btnEnc.className = "px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold cursor-pointer flex items-center gap-1.5";
-      } else {
-        viewMat.classList.add("hidden");
-        viewEnc.classList.remove("hidden");
-        btnEnc.className = "px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold cursor-pointer flex items-center gap-1.5";
-        btnMat.className = "px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold cursor-pointer";
-      }
+      const ativoCls = "px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold cursor-pointer flex items-center gap-1.5";
+      const inativoCls = "px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold cursor-pointer flex items-center gap-1.5";
+
+      if (viewMat) viewMat.classList.toggle("hidden", vista !== "material");
+      if (viewEnc) viewEnc.classList.toggle("hidden", vista !== "encomenda");
+      if (viewHist) viewHist.classList.toggle("hidden", vista !== "historico");
+
+      if (btnMat) btnMat.className = vista === "material" ? ativoCls : inativoCls;
+      if (btnEnc) btnEnc.className = vista === "encomenda" ? ativoCls : inativoCls;
+      if (btnHist) btnHist.className = vista === "historico" ? ativoCls : inativoCls;
+
       renderizarArmazemCompleto();
     }
 
@@ -7179,6 +7184,7 @@
         });
       }
 
+      registarEventoLifetime(orderNum || "S/ENC", "recebido", mat.nome, qty, mat.unidade, fatura ? "Fatura/Guia: " + fatura : "Entrada no Armazém");
       salvarArmazem();
       toggleModal("arm-receber-modal", false);
       mostrarToast(`Entrada de +${qty} ${mat.unidade} de "${mat.nome}" registada no Físico!${fatura ? ` (${fatura})` : ""}`);
@@ -7262,6 +7268,7 @@
         fechadoEm: formatarDataHoraAtual()
       });
 
+      registarEventoLifetime(orderNum, "cortado", mat.nome, qty, mat.unidade, "Destino: " + destino);
       salvarArmazem();
       toggleModal("arm-baixa-cortado-modal", false);
       mostrarToast(`Baixa de ${qty} ${mat.unidade || "placas"} (${mat.nome}) registada e enviada para o Iduna!`);
@@ -7467,43 +7474,48 @@
       toggleModal("baixa-semanal-modal", true);
     }
 
-    function confirmarBaixaSemanal() {
-      if (!baixaModalOrderNumAtual) return;
-      const rows = document.querySelectorAll(".baixa-row-item");
-      const agoraStr = formatarDataHoraAtual();
+   function confirmarBaixaSemanal() {
+   if (!baixaModalOrderNumAtual) return;
+   const rows = document.querySelectorAll(".baixa-row-item");
+   const agoraStr = formatarDataHoraAtual();
 
-      rows.forEach(row => {
-        const resId = row.dataset.resId;
-        const qtdReal = Math.max(0, parseFloat(row.querySelector(".baixa-real-input").value) || 0);
-        const reserva = armazemDados.reservas.find(r => r.id === resId);
-        if (!reserva) return;
+   rows.forEach(row => {
+     const resId = row.dataset.resId;
+     const qtdReal = Math.max(0, parseFloat(row.querySelector(".baixa-real-input").value) || 0);
+     const reserva = armazemDados.reservas.find(r => r.id === resId);
+     if (!reserva) return;
 
-        const mat = armazemDados.materiais.find(m => m.id === reserva.matId);
-        if (mat) {
-          mat.fisico = Math.max(0, Math.round(((Number(mat.fisico) || 0) - qtdReal) * 100) / 100);
-        }
+     const mat = armazemDados.materiais.find(m => m.id === reserva.matId);
+     if (mat) {
+       mat.fisico = Math.max(0, Math.round(((Number(mat.fisico) || 0) - qtdReal) * 100) / 100);
+     }
 
-        if (qtdReal > 0) {
-          armazemDados.historicoIduna.unshift({
-            id: "iduna_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-            orderNum: reserva.orderNum,
-            destino: reserva.destino,
-            matNome: reserva.matNome,
-            qtdReal,
-            unidade: reserva.unidade,
-            fechadoEm: agoraStr
-          });
-        }
-      });
+     if (qtdReal > 0) {
+       armazemDados.historicoIduna.unshift({
+         id: "iduna_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+         orderNum: reserva.orderNum,
+         destino: reserva.destino,
+         matNome: reserva.matNome,
+         qtdReal,
+         unidade: reserva.unidade,
+         fechadoEm: agoraStr
+       });
+       registarEventoLifetime(reserva.orderNum, "cortado", reserva.matNome, qtdReal, reserva.unidade, "Baixa semanal — Destino: " + reserva.destino);
+     }
 
-      armazemDados.reservas = armazemDados.reservas.filter(r => r.orderNum !== baixaModalOrderNumAtual);
-      const encFechada = baixaModalOrderNumAtual;
-      baixaModalOrderNumAtual = null;
+     reserva.qtdReservada = Math.max(0, Math.round(((Number(reserva.qtdReservada) || 0) - qtdReal) * 100) / 100);
+   });
 
-      salvarArmazem();
-      toggleModal("baixa-semanal-modal", false);
-      mostrarToast(`Baixa semanal da Enc. ${encFechada} concluída e enviada para a lista do Iduna!`);
-    }
+   armazemDados.reservas = armazemDados.reservas.filter(r =>
+     (Number(r.qtdReservada) || 0) > 0 || (Number(r.qtdAChegar) || 0) > 0
+   );
+   const encFechada = baixaModalOrderNumAtual;
+   baixaModalOrderNumAtual = null;
+
+   salvarArmazem();
+   toggleModal("baixa-semanal-modal", false);
+   mostrarToast(`Baixa semanal da Enc. ${encFechada} concluída e registada no Histórico!`);
+ }
 
     function toggleBlocoIduna() {
       const body = document.getElementById("iduna-ready-body");
@@ -7562,6 +7574,125 @@
       mostrarToast("Histórico semanal do Iduna limpo.");
     }
 
+    function registarEventoLifetime(orderNum, tipo, matNome, qtd, unidade, detalhe) {
+      if (!Array.isArray(armazemDados.historicoPermanente)) {
+        armazemDados.historicoPermanente = [];
+      }
+      armazemDados.historicoPermanente.unshift({
+        id: "ev_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
+        orderNum: String(orderNum || "S/ENC").trim().toUpperCase() || "S/ENC",
+        tipo: String(tipo || "info"),
+        matNome: String(matNome || "").trim(),
+        qtd: Number(qtd) || 0,
+        unidade: String(unidade || "placas"),
+        detalhe: String(detalhe || ""),
+        dataHora: formatarDataHoraAtual(),
+        ts: Date.now()
+      });
+    }
+
+    function obterInfoLifetimePorEncomenda(orderNum) {
+      const eventos = (armazemDados.historicoPermanente || []).filter(e => e.orderNum === orderNum);
+      let reservado = 0, encomendado = 0, recebido = 0, cortado = 0;
+      eventos.forEach(e => {
+        if (e.tipo === "reservado") reservado += Number(e.qtd) || 0;
+        if (e.tipo === "encomendado") encomendado += Number(e.qtd) || 0;
+        if (e.tipo === "recebido") recebido += Number(e.qtd) || 0;
+        if (e.tipo === "cortado") cortado += Number(e.qtd) || 0;
+      });
+      const reservasAtivas = (armazemDados.reservas || []).filter(r => r.orderNum === orderNum);
+      const temAChegar = reservasAtivas.some(r => (Number(r.qtdAChegar) || 0) > 0);
+      const temReserva = reservasAtivas.some(r => (Number(r.qtdReservada) || 0) > 0);
+
+      let estado = "Concluída", badgeCls = "bg-emerald-100 text-emerald-900";
+      if (temAChegar) { estado = "Aguarda Material"; badgeCls = "bg-blue-100 text-blue-900"; }
+      else if (temReserva && cortado > 0) { estado = "Em Corte (Parcial)"; badgeCls = "bg-amber-100 text-amber-950"; }
+      else if (temReserva) { estado = "Reservada"; badgeCls = "bg-indigo-100 text-indigo-900"; }
+
+      return { eventos, reservado, encomendado, recebido, cortado, desvio: Math.round((reservado - cortado) * 100) / 100, estado, badgeCls };
+    }
+
+    function abrirModalLifetime(orderNum) {
+      const info = obterInfoLifetimePorEncomenda(orderNum);
+      document.getElementById("lifetime-modal-title").textContent = orderNum;
+      const stEl = document.getElementById("lifetime-modal-status");
+      stEl.textContent = info.estado;
+      stEl.className = `inline-block px-2 py-0.5 rounded text-[10px] font-extrabold uppercase mb-1 ${info.badgeCls}`;
+
+      document.getElementById("lifetime-modal-summary").innerHTML = `
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-[10px] font-bold uppercase text-slate-400 block">Reservado</span><strong class="font-mono text-base text-slate-900">${info.reservado}</strong></div>
+        <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200"><span class="text-[10px] font-bold uppercase text-emerald-700 block">Cortado / Saído</span><strong class="font-mono text-base text-emerald-900">${info.cortado}</strong></div>
+        <div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200"><span class="text-[10px] font-bold uppercase text-indigo-700 block">Desvio (Res. - Real)</span><strong class="font-mono text-base text-indigo-950">${info.desvio >= 0 ? "+" + info.desvio : info.desvio}</strong></div>
+      `;
+
+      const labels = {
+        reservado: { txt: "Reservado no Armazém", cls: "bg-indigo-100 text-indigo-900" },
+        encomendado: { txt: "Encomendado ao Fornecedor", cls: "bg-blue-100 text-blue-900" },
+        recebido: { txt: "Recebido no Armazém", cls: "bg-teal-100 text-teal-900" },
+        cortado: { txt: "Cortado / Enviado", cls: "bg-emerald-100 text-emerald-900" },
+        iduna: { txt: "Lançado no Iduna", cls: "bg-slate-200 text-slate-900" }
+      };
+
+      const tl = document.getElementById("lifetime-modal-timeline");
+      tl.innerHTML = info.eventos.length ? info.eventos.map(e => {
+        const meta = labels[e.tipo] || { txt: e.tipo, cls: "bg-slate-100 text-slate-800" };
+        return `
+          <div class="relative bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded font-extrabold text-[10px] uppercase ${meta.cls}">${meta.txt}</span>
+              <span class="text-[10px] font-semibold text-slate-500">${escapeHtml(e.dataHora)}</span>
+            </div>
+            <p class="font-extrabold text-slate-900 mt-1">${escapeHtml(e.matNome)} &mdash; <span class="font-mono">${e.qtd} ${escapeHtml(e.unidade)}</span></p>
+            ${e.detalhe ? `<p class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(e.detalhe)}</p>` : ""}
+          </div>
+        `;
+      }).join("") : `<p class="text-xs text-slate-500 italic">Sem eventos registados ainda para esta encomenda.</p>`;
+
+      toggleModal("lifetime-modal", true);
+    }
+
+    function renderizarHistoricoPermanente() {
+      const grid = document.getElementById("arm-historico-grid");
+      const badge = document.getElementById("arm-historico-count-badge");
+      const termo = (document.getElementById("arm-historico-search")?.value || "").trim().toLowerCase();
+      if (!grid) return;
+
+      const orderNums = Array.from(new Set((armazemDados.historicoPermanente || []).map(e => e.orderNum)));
+      if (badge) badge.textContent = orderNums.length;
+
+      const filtradas = orderNums.filter(enc => {
+        if (!termo) return true;
+        if (enc.toLowerCase().includes(termo)) return true;
+        return (armazemDados.historicoPermanente || []).some(e =>
+          e.orderNum === enc && (e.matNome.toLowerCase().includes(termo) || e.detalhe.toLowerCase().includes(termo))
+        );
+      });
+
+      if (!filtradas.length) {
+        grid.innerHTML = `<div class="col-span-full bg-slate-50 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">Ainda não existem registos no histórico permanente.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtradas.map(enc => {
+        const info = obterInfoLifetimePorEncomenda(enc);
+        const ultimo = info.eventos[0];
+        return `
+          <button type="button" onclick="abrirModalLifetime('${escapeHtml(enc)}')" class="text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-indigo-400 p-4 shadow-xs transition cursor-pointer space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-base font-black text-slate-900">Enc. ${escapeHtml(enc)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${info.badgeCls}">${info.estado}</span>
+            </div>
+            <p class="text-[11px] text-slate-600">
+              Reservado: <strong class="font-mono">${info.reservado}</strong> &bull;
+              Cortado: <strong class="font-mono">${info.cortado}</strong> &bull;
+              ${info.eventos.length} evento(s)
+            </p>
+            ${ultimo ? `<p class="text-[10px] text-slate-400">Última atualização: ${escapeHtml(ultimo.dataHora)} (${escapeHtml(ultimo.matNome)})</p>` : ""}
+          </button>
+        `;
+      }).join("");
+    }
+    
     function renderizarArmazemCompleto() {
       const termoGlobal = obterTermoPesquisaArmazem();
       const clearBtn = document.getElementById("arm-clear-search-btn");
@@ -7572,6 +7703,7 @@
 
       renderizarArmazemMateriais(termoGlobal);
       renderizarArmazemEncomendas(termoGlobal);
+      renderizarHistoricoPermanente();
 
       const ordersUnicas = new Set(armazemDados.reservas.map(r => r.orderNum));
       const openBadge = document.getElementById("arm-open-orders-badge");
@@ -7633,6 +7765,7 @@
     function registarReservaApenasNoArmazem(nomeMaterial, unidade, encNum, qtdReservada, empLineIdOpt) {
       const matArm = obterOuCriarMaterialArmazem(nomeMaterial, unidade, "especifico");
       const qtd = Math.max(0, Number(qtdReservada) || 0);
+      registarEventoLifetime(encNum, "reservado", matArm.nome, qtd, matArm.unidade, "Reserva criada no Otimizador");
       if (qtd <= 0) return matArm;
 
       armazemDados.reservas.push({
@@ -7654,6 +7787,7 @@
       return matArm;
     }
 
+    registarEventoLifetime(linha.encomenda, "encomendado", matArm.nome, qtdAEnc, matArm.unidade, "Confirmado em Encomenda de MP");
     // Passo 3: Confirma os pedidos do carrinho e passa-os efetivamente para A Chegar no Armazém
     function confirmarLinhaEncomendaMPParaAChegar(id) {
       if (!Array.isArray(armazemDados.encomendasMP)) return;
@@ -7686,6 +7820,7 @@
         qtdReservada: 0,
         qtdAChegar: qtdAEnc
       });
+      registarEventoLifetime(linha.encomenda, "encomendado", matArm.nome, qtdAEnc, matArm.unidade, "Confirmado em Encomenda de MP");
 
       sincronizarCampoChegarComPedidos(matArm.id);
 
@@ -8863,7 +8998,7 @@
       mostrarToast("Linha removida do carrinho (reservas e stock no Armazém mantidos).");
     }
 
-     function limparListaEncomendaMP() {
+    function limparListaEncomendaMP() {
       if (!confirm("Tens a certeza que queres limpar o carrinho de Encomenda de MP? As reservas e chegadas no Armazém mantêm-se intactas.")) {
         return;
       }
