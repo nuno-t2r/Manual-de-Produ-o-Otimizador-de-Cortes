@@ -6542,8 +6542,10 @@
             </div>
           `;
         } else {
-          htmlCorpo += `<p class="font-extrabold text-slate-800">Encomendas com Material Reservado (${reservasMat.length}):</p>`;
-          htmlCorpo += reservasMat.map(r => {
+          const reservasComQtd = reservasMat.filter(r => (Number(r.qtdReservada) || 0) > 0);
+          const listaResExibir = reservasComQtd.length > 0 ? reservasComQtd : reservasMat;
+          htmlCorpo += `<p class="font-extrabold text-slate-800">Encomendas com Material Reservado (${reservasComQtd.length}):</p>`;
+          htmlCorpo += listaResExibir.map(r => {
             const qtdAChegarLinha = Number(r.qtdAChegar) || 0;
             const encLabel = escapeHtml(r.orderNum || "S/ENC");
             return `
@@ -7613,8 +7615,11 @@
       stEl.textContent = info.estado;
       stEl.className = `inline-block px-2 py-0.5 rounded text-[10px] font-extrabold uppercase mb-1 ${info.badgeCls}`;
 
-      document.getElementById("lifetime-modal-summary").innerHTML = `
+      const sumEl = document.getElementById("lifetime-modal-summary");
+      sumEl.className = "grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs";
+      sumEl.innerHTML = `
         <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-[10px] font-bold uppercase text-slate-400 block">Reservado</span><strong class="font-mono text-base text-slate-900">${info.reservado}</strong></div>
+        <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-200"><span class="text-[10px] font-bold uppercase text-blue-700 block">Encomendado</span><strong class="font-mono text-base text-blue-900">${info.encomendado}</strong></div>
         <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200"><span class="text-[10px] font-bold uppercase text-emerald-700 block">Cortado / Saído</span><strong class="font-mono text-base text-emerald-900">${info.cortado}</strong></div>
         <div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200"><span class="text-[10px] font-bold uppercase text-indigo-700 block">Desvio (Res. - Real)</span><strong class="font-mono text-base text-indigo-950">${info.desvio >= 0 ? "+" + info.desvio : info.desvio}</strong></div>
       `;
@@ -7651,13 +7656,14 @@
       const termo = (document.getElementById("arm-historico-search")?.value || "").trim().toLowerCase();
       if (!grid) return;
 
-      const orderNums = Array.from(new Set((armazemDados.historicoPermanente || []).map(e => e.orderNum)));
+      const eventosTodos = Array.isArray(armazemDados.historicoPermanente) ? armazemDados.historicoPermanente : [];
+      const orderNums = Array.from(new Set(eventosTodos.map(e => e.orderNum)));
       if (badge) badge.textContent = orderNums.length;
 
       const filtradas = orderNums.filter(enc => {
         if (!termo) return true;
         if (enc.toLowerCase().includes(termo)) return true;
-        return (armazemDados.historicoPermanente || []).some(e =>
+        return eventosTodos.some(e =>
           e.orderNum === enc && (e.matNome.toLowerCase().includes(termo) || e.detalhe.toLowerCase().includes(termo))
         );
       });
@@ -7669,19 +7675,28 @@
 
       grid.innerHTML = filtradas.map(enc => {
         const info = obterInfoLifetimePorEncomenda(enc);
-        const ultimo = info.eventos[0];
+        const evEnc = eventosTodos.filter(e => e.orderNum === enc);
+        const primeiro = evEnc[evEnc.length - 1];
+        const ultimo = evEnc[0];
+
+        const etapas = [
+          info.reservado > 0 ? `<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-900 border border-indigo-200 font-mono text-[10px] font-bold">Res: ${info.reservado}</span>` : "",
+          info.encomendado > 0 ? `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200 font-mono text-[10px] font-bold">Enc: ${info.encomendado}</span>` : "",
+          info.recebido > 0 ? `<span class="px-2 py-0.5 rounded bg-teal-50 text-teal-900 border border-teal-200 font-mono text-[10px] font-bold">Rec: ${info.recebido}</span>` : "",
+          info.cortado > 0 ? `<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-200 font-mono text-[10px] font-bold">Corte: ${info.cortado}</span>` : ""
+        ].filter(Boolean).join(" ");
+
         return `
-          <button type="button" onclick="abrirModalLifetime('${escapeHtml(enc)}')" class="text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-indigo-400 p-4 shadow-xs transition cursor-pointer space-y-2">
+          <button type="button" onclick="abrirModalLifetime('${escapeHtml(enc)}')" class="text-left bg-white rounded-2xl border-2 border-slate-200 hover:border-indigo-400 p-4 shadow-xs transition cursor-pointer space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <span class="font-mono text-base font-black text-slate-900">Enc. ${escapeHtml(enc)}</span>
               <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${info.badgeCls}">${info.estado}</span>
             </div>
-            <p class="text-[11px] text-slate-600">
-              Reservado: <strong class="font-mono">${info.reservado}</strong> &bull;
-              Cortado: <strong class="font-mono">${info.cortado}</strong> &bull;
-              ${info.eventos.length} evento(s)
-            </p>
-            ${ultimo ? `<p class="text-[10px] text-slate-400">Última atualização: ${escapeHtml(ultimo.dataHora)} (${escapeHtml(ultimo.matNome)})</p>` : ""}
+            <div class="flex flex-wrap gap-1.5">${etapas || `<span class="text-[10px] text-slate-400">Sem quantidades</span>`}</div>
+            <div class="text-[10px] text-slate-500 space-y-0.5 pt-1 border-t border-slate-100">
+              ${primeiro ? `<p>Início: <strong>${escapeHtml(primeiro.dataHora)}</strong> (${escapeHtml(primeiro.matNome)})</p>` : ""}
+              ${ultimo ? `<p>Último evento: <strong>${escapeHtml(ultimo.dataHora)}</strong> &mdash; ${escapeHtml(ultimo.tipo)} (${escapeHtml(ultimo.matNome)})</p>` : ""}
+            </div>
           </button>
         `;
       }).join("");
@@ -7797,20 +7812,26 @@
         encontrarMaterialArmazemPorEncomendaMP(linha.code || "", "", linha.material || "") ||
         obterOuCriarMaterialArmazem(linha.material, unidadeMat, "especifico");
 
-      armazemDados.reservas.push({
-        id: "res_ped_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
-        orderNum: String(linha.encomenda || "S/ENC").trim().toUpperCase() || "S/ENC",
-        destino: "Lucas",
-        dataReserva: obterDataHojeInput(),
-        dataPrevistaChegada: "",
-        matId: matArm.id,
-        matNome: matArm.nome,
-        unidade: matArm.unidade || unidadeMat,
-        qtdCalculada: 0,
-        margem: 0,
-        qtdReservada: 0,
-        qtdAChegar: qtdAEnc
-      });
+      const encNorm = String(linha.encomenda || "S/ENC").trim().toUpperCase() || "S/ENC";
+      const resExistente = armazemDados.reservas.find(r => r.matId === matArm.id && r.orderNum === encNorm);
+      if (resExistente) {
+        resExistente.qtdAChegar = Math.round(((Number(resExistente.qtdAChegar) || 0) + qtdAEnc) * 100) / 100;
+      } else {
+        armazemDados.reservas.push({
+          id: "res_ped_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
+          orderNum: encNorm,
+          destino: "Lucas",
+          dataReserva: obterDataHojeInput(),
+          dataPrevistaChegada: "",
+          matId: matArm.id,
+          matNome: matArm.nome,
+          unidade: matArm.unidade || unidadeMat,
+          qtdCalculada: 0,
+          margem: 0,
+          qtdReservada: 0,
+          qtdAChegar: qtdAEnc
+        });
+      }
 
       sincronizarCampoChegarComPedidos(matArm.id);
 
@@ -7844,20 +7865,27 @@
           encontrarMaterialArmazemPorEncomendaMP(linha.code || "", "", linha.material || "") ||
           obterOuCriarMaterialArmazem(linha.material, unidadeMat, "especifico");
 
-        armazemDados.reservas.push({
-          id: "res_ped_" + Date.now() + "_" + idx + "_" + Math.floor(Math.random() * 10000),
-          orderNum: String(linha.encomenda || "S/ENC").trim().toUpperCase() || "S/ENC",
-          destino: "Lucas",
-          dataReserva: obterDataHojeInput(),
-          dataPrevistaChegada: "",
-          matId: matArm.id,
-          matNome: matArm.nome,
-          unidade: matArm.unidade || unidadeMat,
-          qtdCalculada: 0,
-          margem: 0,
-          qtdReservada: 0,
-          qtdAChegar: qtdAEnc
-        });
+        const encNorm = String(linha.encomenda || "S/ENC").trim().toUpperCase() || "S/ENC";
+        const resExistente = armazemDados.reservas.find(r => r.matId === matArm.id && r.orderNum === encNorm);
+        if (resExistente) {
+          resExistente.qtdAChegar = Math.round(((Number(resExistente.qtdAChegar) || 0) + qtdAEnc) * 100) / 100;
+        } else {
+          armazemDados.reservas.push({
+            id: "res_ped_" + Date.now() + "_" + idx + "_" + Math.floor(Math.random() * 10000),
+            orderNum: encNorm,
+            destino: "Lucas",
+            dataReserva: obterDataHojeInput(),
+            dataPrevistaChegada: "",
+            matId: matArm.id,
+            matNome: matArm.nome,
+            unidade: matArm.unidade || unidadeMat,
+            qtdCalculada: 0,
+            margem: 0,
+            qtdReservada: 0,
+            qtdAChegar: qtdAEnc
+          });
+        }
+        registarEventoLifetime(encNorm, "encomendado", matArm.nome, qtdAEnc, matArm.unidade, "Confirmado em Encomenda de MP (lote)");
 
         registarEventoLifetime(linha.encomenda, "encomendado", matArm.nome, qtdAEnc, matArm.unidade, "Confirmado em Encomenda de MP");
         sincronizarCampoChegarComPedidos(matArm.id);
