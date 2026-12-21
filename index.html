@@ -169,6 +169,38 @@
     </div>
   </div>
 
+  <!-- MODAL: CONFIRMAR AO LIMPAR OTIMIZAÇÃO -->
+  <div id="opt-clear-confirm-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-200">
+      <div class="flex justify-between items-center border-b border-slate-200 pb-3">
+        <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+          <span class="text-amber-500">&#9888;</span> Material otimizado por guardar
+        </h3>
+        <button type="button" onclick="toggleModal('opt-clear-confirm-modal', false)" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2 py-1 rounded-lg cursor-pointer">&#10005;</button>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+        Tens peças otimizadas nas placas. Antes de limpar a lista, o que queres fazer com este material?
+      </p>
+      <div id="opt-clear-summary" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800"></div>
+      <div class="flex flex-col gap-2 pt-1">
+        <button type="button" onclick="acaoLimparOtimizador('reservar')" class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer flex items-center justify-center gap-2">
+          <span>&#128274; Reservar no Armazém e Limpar</span>
+        </button>
+        <button type="button" onclick="acaoLimparOtimizador('encomendar')" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer flex items-center justify-center gap-2">
+          <span>&#128230; Mandar p/ Encomenda de MP e Limpar</span>
+        </button>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="acaoLimparOtimizador('limpar')" class="py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold cursor-pointer">
+            Limpar sem Reservar
+          </button>
+          <button type="button" onclick="toggleModal('opt-clear-confirm-modal', false)" class="py-2 px-3 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold cursor-pointer">
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: COLAR PEÇAS DO EXCEL -->
   <div id="excel-modal" class="no-print fixed inset-0 z-40 hidden bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full p-6 space-y-4 border border-slate-200">
@@ -4797,16 +4829,116 @@
       executarOtimizacao(false);
     }
 
-    function removerPeca(id) {
+    let pendenteRemoverPecaId = null;
+
+    function removerPeca(id, forcarDireto) {
+      const alvo = pecasLista.find(p => p.id === id);
+      if (!forcarDireto && alvo) {
+        pendenteRemoverPecaId = id;
+        const sumEl = document.getElementById("opt-clear-summary");
+        if (sumEl) {
+          const espPeca = alvo.pieceThick || obterEspessuraPlacaMae();
+          const resumoLinha = `Peça <strong>${escapeHtml(alvo.label)}</strong> (${alvo.qty}&times; ${alvo.finalL}&times;${alvo.finalW} mm, ${espPeca} mm)`;
+          if (ultimaOtimizacaoResumo && ultimaOtimizacaoResumo.resumoTexto) {
+            sumEl.innerHTML = `${resumoLinha}<br><span class="text-[11px] text-slate-600">Otimização atual — Enc. <strong class="font-mono">${escapeHtml(ultimaOtimizacaoResumo.encomenda)}</strong>: ${ultimaOtimizacaoResumo.resumoTexto}</span>`;
+          } else {
+            sumEl.innerHTML = resumoLinha;
+          }
+        }
+        toggleModal("opt-clear-confirm-modal", true);
+        return;
+      }
       pecasLista = pecasLista.filter(p => p.id !== id);
       renderizarTabelaPecas();
       executarOtimizacao(false);
     }
 
-    function limparListaPecas() {
+    function limparListaPecas(forcarDireto) {
+      if (!forcarDireto && Array.isArray(pecasLista) && pecasLista.length > 0) {
+        pendenteRemoverPecaId = null;
+        const sumEl = document.getElementById("opt-clear-summary");
+        if (sumEl) {
+          if (ultimaOtimizacaoResumo && ultimaOtimizacaoResumo.resumoTexto) {
+            sumEl.innerHTML = `Enc. <strong class="font-mono">${escapeHtml(ultimaOtimizacaoResumo.encomenda)}</strong>: ${ultimaOtimizacaoResumo.resumoTexto}`;
+          } else {
+            const totalUn = pecasLista.reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
+            sumEl.textContent = `${totalUn} peça(s) em ${pecasLista.length} medida(s) na lista.`;
+          }
+        }
+        toggleModal("opt-clear-confirm-modal", true);
+        return;
+      }
       pecasLista = [];
       renderizarTabelaPecas();
       executarOtimizacao(false);
+    }
+
+    function enviarOtimizacaoParaEncomendaMP() {
+      if (!ultimaOtimizacaoResumo || !Array.isArray(ultimaOtimizacaoResumo.itensGerados) || ultimaOtimizacaoResumo.itensGerados.length === 0) {
+        mostrarToast("Otimiza primeiro as peças antes de mandar para encomenda.");
+        return false;
+      }
+      if (modoAgrupadoMP) {
+        alternarAgrupamentoEncomendasMP();
+      }
+      if (!Array.isArray(armazemDados.encomendasMP)) {
+        armazemDados.encomendasMP = [];
+      }
+      let adicionadas = 0;
+      ultimaOtimizacaoResumo.itensGerados.forEach((it, idx) => {
+        const matArm = obterOuCriarMaterialArmazem(it.material, it.unidade || "placas", "especifico");
+        const fisico = Number(matArm.fisico) || 0;
+        const qtdNec = Math.max(0, Number(it.qtdNecessaria) || 0);
+        const isOrla = (it.unidade || "").toLowerCase() === "mts" && String(it.material || "").toLowerCase().includes("orla");
+        let aEnc = qtdNec;
+        if (isOrla && aEnc > 0 && aEnc < 100) aEnc = 100;
+        armazemDados.encomendasMP.unshift({
+          id: "emp_opt_" + Date.now() + "_" + idx + "_" + Math.floor(Math.random() * 10000),
+          matArmId: matArm.id,
+          code: it.code || String(it.material || "").split(" ")[0].toUpperCase(),
+          material: it.material,
+          referencia: it.referencia || "-",
+          qtdNecessaria: qtdNec,
+          stock: fisico,
+          qtdAEncomendar: aEnc,
+          encomendarManual: true,
+          unidade: it.unidade || "placas",
+          encomenda: it.encomenda || "S/ENC",
+          data: formatarDataHoraAtual()
+        });
+        adicionadas++;
+      });
+      salvarArmazem();
+      mostrarToast(`${adicionadas} item(ns) enviado(s) para Encomenda de MP (Enc. ${ultimaOtimizacaoResumo.encomenda})!`);
+      return true;
+    }
+
+    function acaoLimparOtimizador(acao) {
+      toggleModal("opt-clear-confirm-modal", false);
+      const idUnico = pendenteRemoverPecaId;
+      pendenteRemoverPecaId = null;
+
+      const aplicarRemocao = () => {
+        if (idUnico !== null) {
+          removerPeca(idUnico, true);
+        } else {
+          limparListaPecas(true);
+        }
+      };
+
+      if (acao === "reservar") {
+        reservarOtimizacaoNoArmazem();
+        aplicarRemocao();
+      } else if (acao === "encomendar") {
+        const ok = enviarOtimizacaoParaEncomendaMP();
+        if (ok) {
+          aplicarRemocao();
+          mudarSeparador("tab-encomenda-mp");
+        }
+      } else if (acao === "limpar") {
+        aplicarRemocao();
+        mostrarToast(idUnico !== null ? "Peça removida sem reservar." : "Lista de peças limpa sem reservar.");
+      }
     }
 
     function limparPesquisaPecas() {
