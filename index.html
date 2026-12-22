@@ -2457,7 +2457,8 @@
     function gerarChaveDocCatalogo(registo) {
       const code = String(registo.code || "").trim().toUpperCase().replace(/\//g, "_");
       const mat = String(registo.material || "Melamina").trim().toUpperCase().replace(/\//g, "_");
-      return `${code}__${mat}`;
+      const esp = Number(registo.t) || 19;
+      return `${code}__${mat}__${esp}MM`;
     }
 
     window._cloudSync = {
@@ -2588,7 +2589,7 @@
         try {
           const codeNorm = String(registo.code).trim().toUpperCase();
           const matNorm = String(registo.material || "Melamina").trim();
-          const docId = registo.docId || gerarChaveDocCatalogo({ code: codeNorm, material: matNorm });
+          const docId = registo.docId || gerarChaveDocCatalogo({ code: codeNorm, material: matNorm, t: Number(registo.t) || 19 });
           const ref = doc(this.db, "fabrica_catalogo_v4", docId);
           await setDoc(ref, {
             docId,
@@ -4046,16 +4047,18 @@
     let contadorIdPeca = 1;
     let ultimaOtimizacaoResumo = null;
 
-    function normalizarChaveCatalogo(code, material) {
+    function normalizarChaveCatalogo(code, material, espessura) {
       const c = String(code || "").trim().toUpperCase().replace(/\//g, "_");
       const m = String(material || "Melamina").trim().toUpperCase().replace(/\//g, "_");
-      return `${c}__${m}`;
+      const t = Number(espessura) || 19;
+      return `${c}__${m}__${t}MM`;
     }
 
     function normalizarRegistoCatalogo(r) {
       const code = String(r.code || "").trim().toUpperCase();
       const material = String(r.material || "Melamina").trim() || "Melamina";
-      const docId = r.docId || normalizarChaveCatalogo(code, material);
+      const t = Number(r.t) || 19;
+      const docId = r.docId || normalizarChaveCatalogo(code, material, t);
       return {
         ...r,
         docId,
@@ -4065,7 +4068,7 @@
         desc: r.desc || code,
         l: Number(r.l) || 2850,
         w: Number(r.w) || (material === "Linoleo" ? LARGURA_ROLO_LINOLEO : 2100),
-        t: Number(r.t) || 19,
+        t,
         grain: r.grain || "sem",
         photo: r.photo || ""
       };
@@ -4275,7 +4278,7 @@
                   <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase ${matBadgeClass}">${escapeHtml(r.material)}</span>
                   ${r.refSage ? `<span class="text-amber-800">#${escapeHtml(r.refSage)}</span>` : ""}
                 </span>
-                <span class="block text-[10px] text-slate-500 max-w-[140px] truncate">${escapeHtml(r.desc)} (${r.t || 19}mm)</span>
+                <span class="block text-[10px] text-slate-500 max-w-[160px] truncate">${escapeHtml(r.desc)} • <strong class="text-slate-800">${r.t || 19} mm</strong></span>
               </div>
             </button>
           `;
@@ -4339,7 +4342,12 @@
       }
 
       const matAtual = matFromDatalist || document.getElementById("opt-mat-type").value;
+      const espAtual = parseFloat(document.getElementById("opt-sheet-t").value) || 19;
       const encontradaExata = catalogoRefs.find(r =>
+        r.code.toUpperCase() === code &&
+        String(r.material || "Melamina").toLowerCase() === String(matAtual || "Melamina").toLowerCase() &&
+        Math.abs((Number(r.t) || 19) - espAtual) < 0.01
+      ) || catalogoRefs.find(r =>
         r.code.toUpperCase() === code &&
         String(r.material || "Melamina").toLowerCase() === String(matAtual || "Melamina").toLowerCase()
       );
@@ -4392,11 +4400,12 @@
       const w = material === "Linoleo" ? (parseFloat(document.getElementById("opt-sheet-w").value) || LARGURA_ROLO_LINOLEO) : (parseFloat(document.getElementById("opt-sheet-w").value) || 2100);
       const t = parseFloat(document.getElementById("opt-sheet-t").value) || 19;
       const grain = document.getElementById("opt-grain-select").value;
-      const docId = normalizarChaveCatalogo(code, material);
+      const docId = normalizarChaveCatalogo(code, material, t);
 
       const idx = catalogoRefs.findIndex(r =>
         r.code.toUpperCase() === code &&
-        String(r.material || "Melamina").toLowerCase() === String(material).toLowerCase()
+        String(r.material || "Melamina").toLowerCase() === String(material).toLowerCase() &&
+        Math.abs((Number(r.t) || 19) - t) < 0.01
       );
       const registo = { docId, code, refSage, desc, material, l, w, t, grain, photo: fotoMaterialAtual || "" };
       if (idx >= 0) {
@@ -4424,18 +4433,24 @@
     async function eliminarReferenciaCatalogo() {
       const code = (document.getElementById("opt-ref-code").value || "").trim().toUpperCase();
       const material = document.getElementById("opt-mat-type").value;
+      const t = parseFloat(document.getElementById("opt-sheet-t").value) || 19;
       if (!code) return;
 
       const itemAlvo = catalogoRefs.find(r =>
         r.code.toUpperCase() === code &&
-        String(r.material || "Melamina").toLowerCase() === String(material).toLowerCase()
-      );
-      const docIdAlvo = itemAlvo ? itemAlvo.docId : normalizarChaveCatalogo(code, material);
-
-      catalogoRefs = catalogoRefs.filter(r => !(
+        String(r.material || "Melamina").toLowerCase() === String(material).toLowerCase() &&
+        Math.abs((Number(r.t) || 19) - t) < 0.01
+      ) || catalogoRefs.find(r =>
         r.code.toUpperCase() === code &&
         String(r.material || "Melamina").toLowerCase() === String(material).toLowerCase()
-      ));
+      );
+      const docIdAlvo = itemAlvo ? itemAlvo.docId : normalizarChaveCatalogo(code, material, t);
+
+      catalogoRefs = catalogoRefs.filter(r => (itemAlvo ? r.docId !== itemAlvo.docId : !(
+        r.code.toUpperCase() === code &&
+        String(r.material || "Melamina").toLowerCase() === String(material).toLowerCase() &&
+        Math.abs((Number(r.t) || 19) - t) < 0.01
+      )));
       novoMaterialFormulario();
       guardarLocalStorageCatalogoSeguro();
       if (window._cloudSync && window._cloudSync.ready) {
@@ -4886,7 +4901,7 @@
       }
       let adicionadas = 0;
       ultimaOtimizacaoResumo.itensGerados.forEach((it, idx) => {
-        const matArm = obterOuCriarMaterialArmazem(it.material, it.unidade || "placas", "especifico");
+        const matArm = obterOuCriarMaterialArmazem(it.material, it.unidade || "placas", "especifico", it.code);
         const fisico = Number(matArm.fisico) || 0;
         const qtdNec = Math.max(0, Number(it.qtdNecessaria) || 0);
         const isOrla = (it.unidade || "").toLowerCase() === "mts" && String(it.material || "").toLowerCase().includes("orla");
@@ -6238,6 +6253,7 @@
           matsMap.set(chaveNome, {
             id: canonId,
             nome: nomeLimpo,
+            referencia: String(m.referencia || "").trim().toUpperCase(),
             categoria: m.categoria === "standard" ? "standard" : "especifico",
             fisico: Math.max(0, Number(m.fisico) || 0),
             chegar: m.chegar !== undefined && m.chegar !== null ? m.chegar : 0,
@@ -6249,6 +6265,9 @@
           const existente = matsMap.get(chaveNome);
           existente.fisico = Math.max(existente.fisico, Math.max(0, Number(m.fisico) || 0));
           existente.ideal = Math.max(existente.ideal, Math.max(0, Number(m.ideal) || 0));
+          if (!existente.referencia && m.referencia) {
+            existente.referencia = String(m.referencia).trim().toUpperCase();
+          }
           idAliasMap.set(idOriginal, existente.id);
         }
       });
@@ -6490,7 +6509,8 @@
     function materialCorrespondePesquisaArmazem(mat, termo) {
       if (!termo) return true;
       const nomeMat = String(mat.nome || "").toLowerCase();
-      if (nomeMat.includes(termo) || String(mat.unidade || "").toLowerCase().includes(termo)) {
+      const refMat = String(mat.referencia || "").toLowerCase();
+      if (nomeMat.includes(termo) || refMat.includes(termo) || String(mat.unidade || "").toLowerCase().includes(termo)) {
         return true;
       }
 
@@ -6834,7 +6854,7 @@
         matArmId: mat.id,
         code: catMatch ? catMatch.code : mat.nome.split(" ")[0].toUpperCase(),
         material: mat.nome,
-        referencia: (catMatch && catMatch.refSage) ? catMatch.refSage : "-",
+        referencia: mat.referencia || ((catMatch && catMatch.refSage) ? catMatch.refSage : "-"),
         qtdNecessaria: reservado > 0 ? reservado : qtdSugerida,
         stock: fisico,
         qtdAEncomendar: qtdSugerida,
@@ -6860,6 +6880,8 @@
         mat.chegar = limpo === "" ? 0 : limpo;
       } else if (campo === "nome") {
         if (String(valor).trim()) mat.nome = String(valor).trim();
+      } else if (campo === "referencia") {
+        mat.referencia = String(valor || "").trim().toUpperCase();
       }
       salvarArmazem();
     }
@@ -6992,6 +7014,17 @@
 
           ${resumoReservadoTags}
           ${resumoChegarTags}
+
+          <div class="pt-0.5 text-xs">
+            <label class="block text-[10px] font-bold text-slate-600 mb-1">Referência (manual)</label>
+            <input
+              type="text"
+              value="${escapeHtml(String(mat.referencia || ""))}"
+              placeholder="Ex: 01032280"
+              onchange="atualizarCampoMaterialArmazem('${mat.id}', 'referencia', this.value)"
+              class="w-full font-mono font-extrabold uppercase bg-amber-50/50 border border-amber-200 rounded-lg px-2 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-amber-500"
+            >
+          </div>
 
           <div class="grid grid-cols-3 gap-2 pt-1 text-xs">
             <div>
@@ -7450,11 +7483,80 @@
       }
     }
 
-    function obterOuCriarMaterialArmazem(nomeMat, unidade, categoriaPreferida) {
-      const norm = nomeMat.trim().toLowerCase();
-      let encontrado = armazemDados.materiais.find(m => m.nome.trim().toLowerCase() === norm);
-      if (encontrado) return encontrado;
+    function normalizarTextoComparacaoMaterial(txt) {
+      return String(txt || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[×x*]/g, "x")
+        .replace(/\bmm\b/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
 
+    function extrairMedidaOrla(txt) {
+      const norm = normalizarTextoComparacaoMaterial(txt);
+      const m = norm.match(/(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)/);
+      if (!m) return "";
+      return `${m[1].replace(",", ".")}x${m[2].replace(",", ".")}`;
+    }
+
+    function encontrarMaterialArmazemExistente(nomeMat, unidade, codeOpt) {
+      const raw = String(nomeMat || "").trim();
+      const low = raw.toLowerCase();
+      const norm = normalizarTextoComparacaoMaterial(raw);
+      const isOrla = String(unidade || "").toLowerCase() === "mts" && low.includes("orla") || low.includes("orla");
+      const codeUp = String(codeOpt || "").trim().toUpperCase().replace(/^ORLA\s+/, "");
+
+      // 1. Exato
+      let enc = armazemDados.materiais.find(m => m.nome.trim().toLowerCase() === low);
+      if (enc) return enc;
+
+      // 2. Normalizado (ignora mm, × vs x vs *, acentos, espaços extra)
+      enc = armazemDados.materiais.find(m => normalizarTextoComparacaoMaterial(m.nome) === norm);
+      if (enc) return enc;
+
+      // 3. Regras inteligentes para Orlas
+      if (isOrla) {
+        const medAlvo = extrairMedidaOrla(raw);
+        if (medAlvo) {
+          // 3a. Mesma medida + mesmo código (ex: B111 + 23x2)
+          if (codeUp && codeUp.length >= 2) {
+            enc = armazemDados.materiais.find(m => {
+              const ml = m.nome.toLowerCase();
+              return ml.includes("orla") &&
+                extrairMedidaOrla(m.nome) === medAlvo &&
+                m.nome.toUpperCase().includes(codeUp);
+            });
+            if (enc) return enc;
+          }
+          // 3b. Se existir apenas 1 orla com exatamente a mesma medida e código não contraditório, reutiliza
+          const mesmasMedidas = armazemDados.materiais.filter(m =>
+            m.nome.toLowerCase().includes("orla") && extrairMedidaOrla(m.nome) === medAlvo
+          );
+          if (mesmasMedidas.length === 1 && !codeUp) {
+            return mesmasMedidas[0];
+          }
+        }
+      }
+
+      // 4. Por código base (para placas/materiais já existentes com nome/descrição ligeiramente diferente)
+      if (codeUp && codeUp.length >= 2 && !isOrla) {
+        enc = armazemDados.materiais.find(m => {
+          const mUp = m.nome.trim().toUpperCase();
+          return mUp === codeUp || mUp.startsWith(codeUp + " ") || mUp.startsWith(codeUp + "(") || mUp.includes(" " + codeUp + " ");
+        });
+        if (enc) return enc;
+      }
+
+      return null;
+    }
+
+    function obterOuCriarMaterialArmazem(nomeMat, unidade, categoriaPreferida, codeOpt) {
+      const existente = encontrarMaterialArmazemExistente(nomeMat, unidade, codeOpt);
+      if (existente) return existente;
+
+      const norm = nomeMat.trim().toLowerCase();
       const novo = {
         id: "mat_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
         nome: nomeMat.trim(),
@@ -7902,8 +8004,8 @@
     }
 
     // Regista apenas uma RESERVA no Armazém (sem mexer em A Chegar)
-    function registarReservaApenasNoArmazem(nomeMaterial, unidade, encNum, qtdReservada, empLineIdOpt) {
-      const matArm = obterOuCriarMaterialArmazem(nomeMaterial, unidade, "especifico");
+    function registarReservaApenasNoArmazem(nomeMaterial, unidade, encNum, qtdReservada, empLineIdOpt, codeOpt) {
+      const matArm = obterOuCriarMaterialArmazem(nomeMaterial, unidade, "especifico", codeOpt);
       const qtd = Math.max(0, Number(qtdReservada) || 0);
       if (qtd <= 0) return matArm;
 
@@ -8627,7 +8729,7 @@
       }
 
       info.itensGerados.forEach((novo) => {
-        registarReservaApenasNoArmazem(novo.material, novo.unidade, novo.encomenda, novo.qtdNecessaria);
+        registarReservaApenasNoArmazem(novo.material, novo.unidade, novo.encomenda, novo.qtdNecessaria, null, novo.code);
       });
 
       salvarArmazem();
@@ -8893,7 +8995,7 @@
 
       const opcoes = [`<option value="">-- Selecionar material do catálogo (${catalogoRefs.length}) --</option>`];
       catalogoRefs.forEach(r => {
-        const keyVal = r.docId || normalizarChaveCatalogo(r.code, r.material);
+        const keyVal = r.docId || normalizarChaveCatalogo(r.code, r.material, r.t);
         const labelExtra = r.desc && r.desc !== r.code ? ` - ${r.desc}` : "";
         const refTag = r.refSage ? ` [Ref: ${r.refSage}]` : "";
         opcoes.push(`<option value="${escapeHtml(keyVal)}">${escapeHtml(`${r.code} (${r.material})${labelExtra}${refTag}`)}</option>`);
@@ -8907,7 +9009,7 @@
 
     function obterItemCatalogoPorChaveSelect(chave) {
       if (!chave) return null;
-      return catalogoRefs.find(r => (r.docId || normalizarChaveCatalogo(r.code, r.material)) === chave) || null;
+      return catalogoRefs.find(r => (r.docId || normalizarChaveCatalogo(r.code, r.material, r.t)) === chave) || null;
     }
 
     function aoSelecionarMaterialEncomendaMP() {
