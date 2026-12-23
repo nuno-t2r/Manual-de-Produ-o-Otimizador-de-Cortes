@@ -7505,7 +7505,7 @@
       const raw = String(nomeMat || "").trim();
       const low = raw.toLowerCase();
       const norm = normalizarTextoComparacaoMaterial(raw);
-      const isOrla = String(unidade || "").toLowerCase() === "mts" && low.includes("orla") || low.includes("orla");
+      const isOrla = (String(unidade || "").toLowerCase() === "mts" && low.includes("orla")) || low.includes("orla");
       const codeUp = String(codeOpt || "").trim().toUpperCase().replace(/^ORLA\s+/, "");
 
       // 1. Exato
@@ -7946,6 +7946,9 @@
 
       renderizarArmazemMateriais(termoGlobal);
       renderizarArmazemEncomendas(termoGlobal);
+      if (typeof renderizarHistoricoPermanente === "function") {
+        renderizarHistoricoPermanente();
+      }
 
       const ordersUnicas = new Set(armazemDados.reservas.map(r => r.orderNum));
       const openBadge = document.getElementById("arm-open-orders-badge");
